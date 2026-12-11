@@ -1,5 +1,17 @@
 # 月光茧官网 (mooncocoon-web)
 
+## iPhone 微信回跳
+
+回跳入口为 `https://www.lunakoru.com/wechat/`，官网的浏览器提示页位于 `wechat/index.html`。域名关联 JSON 只覆盖 `/wechat/*`，供 iPhone 将微信回跳交给月光茧。
+
+更新关联配置时，从官网仓库根目录单独上传 JSON，保留本地 `.json` 后缀以供 CloudBase CLI 推断 MIME 类型。公网对象名采用 Apple 规定的无后缀路径。
+
+```sh
+tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple-app-site-association -e cloud1-0gqgocyif5e12142
+```
+
+发布后对无后缀路径执行 HTTPS GET，核对无重定向、HTTP 200、`Content-Type: application/json` 和预期 App ID。
+
 ## 我爱的角色测评
 
 页面入口为 `/who-i-love/`。发布时将整个 `who-i-love/` 目录放入官网静态托管根目录。在本地运行 `python3 preview_server.py --port 8769` 后，访问 [测评预览](http://127.0.0.1:8769/who-i-love/)。
