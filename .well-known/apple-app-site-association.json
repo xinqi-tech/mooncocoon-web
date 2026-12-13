@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XGK47R5DPT.com.xinqi.lunakoru"],
+        "components": [
+          {
+            "/": "/wechat/*",
+            "comment": "WeChat OpenSDK return links for the LunaKoru iPhone app."
+          }
+        ]
+      }
+    ]
+  }
+}
