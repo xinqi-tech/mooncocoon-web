@@ -1,0 +1,18 @@
+/* Japanese app legal pages share the site's accessibility and dark theme. */
+body { font-family: -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif; overflow-wrap:anywhere; }
+main,.nav,.footer-inner { max-width:850px; }
+h1,h2 { font-family:inherit; font-weight:600; line-height:1.5; }
+h1 { font-size:clamp(25px,5vw,40px); }
+h2 { font-size:clamp(18px,3vw,23px); }
+.section { padding:24px 0; }
+.section p { margin:0; line-height:1.95; }
+.hero { margin-bottom:32px; }
+.links { display:flex; flex-wrap:wrap; gap:6px 18px; margin:18px 0; }
+.links a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; }
+.links a[aria-current] { text-decoration:none; color:white; font-weight:700; }
+mark,.review { color:#ffdfa1; background:transparent; }
+.review { border-left:3px solid currentColor; padding:6px 14px; background:rgba(255,205,127,.07); font-size:14px; }
+@media print { body,main,h1,h2,p,a,.review,mark { color:#121b30!important; background:white!important; text-shadow:none; } body::before,body::after,header,.links,.skip-link,.footer { display:none; } main { padding:0; } .section { break-inside:avoid; padding:12px 0; } }
+/* No hero image downloads in app webviews. */
+body::before { background:linear-gradient(150deg,#122850,#06142f 65%); }
+.brand { font-family:Georgia,serif; }
