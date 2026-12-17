@@ -135,38 +135,38 @@ test("商品ページはスクロール時にホームと同じ上部マスク�
   assert.equal(classes.has("scrolled"), true);
 });
 
-test("国内站不链接日本站，日本站保留加载页、原首页结构和商品入口", async () => {
+test("国内站不链接日本站，日本 App 与商品提醒入口分开", async () => {
   const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
   const product = await readFile(new URL("../jp/product/index.html", import.meta.url), "utf8");
   const styles = await readFile(new URL("../jp/styles.css", import.meta.url), "utf8");
   const siteJs = await readFile(new URL("../jp/site.js", import.meta.url), "utf8");
   assert.doesNotMatch(domestic, /href="jp\//);
-  assert.match(home, /class="loader"/);
-  assert.match(home, /sessionStorage\.getItem\('lunakoru\.jp\.loader\.seen'\)/);
-  assert.match(home, /sessionStorage\.setItem\('lunakoru\.jp\.loader\.seen','1'\)/);
-  assert.match(home, /window\.__LUNAKORU_SKIP_LOADER/);
+  assert.match(home, /<html lang="ja">/);
+  assert.match(home, /location\.pathname \+ '\/' \+ location\.search \+ location\.hash/);
+  assert.match(home, /href="https:\/\/www\.lunakoru\.com\/jp\/"/);
   assert.match(home, /id="hero"/);
   assert.match(home, /id="modules"/);
-  assert.match(home, /href="product\/index\.html"/);
-  assert.match(home, /href="https:\/\/www\.instagram\.com\/"[\s\S]*?src="assets\/instagram\.png"/);
-  assert.match(home, /href="https:\/\/x\.com\/"[\s\S]*?src="assets\/x\.png"/);
-  assert.match(home, /\.social-icon-instagram\{transform:scale\(\.79\)\}/);
-  assert.match(home, /\.social-icon-x\{transform:scale\(\.79\)\}/);
-  assert.equal((home.match(/src="\.\.\/images\/icon_douyin\.png"/g) || []).length, 1);
-  assert.match(home, /<html lang="ja">/);
-  const homeNav = home.match(/<div class="nav-links">([\s\S]*?)<\/div>/)?.[1] || "";
+  assert.match(home, /id="preregister"/);
+  assert.match(home, /事前登録は準備中です/);
+  assert.match(home, /href="\.\.\/jp\/who-i-love\/"/);
+  assert.match(home, /href="\.\.\/jp\/who-i-love\/#blank"/);
+  assert.match(home, /href="\.\.\/redeem\/\?region=jp"/);
+  assert.doesNotMatch(home, /公式設定|product\/index|data-waitlist|<form|<video|class="loader"|douyin\.com|instagram\.com|x\.com\//);
+  for (const pathname of ["/jp", "/jp/", "/jp/index.html"]) {
+    for (const [, link] of home.matchAll(/(?:src|href)="(\.\.[^"]+)"/g)) {
+      const url = new URL(link, "https://www.lunakoru.com" + pathname);
+      const file = url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
+      assert.ok((await stat(new URL(".." + file, import.meta.url))).isFile(), link);
+    }
+  }
   const productNav = product.match(/<div class="nav-links"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "";
-  assert.equal((homeNav.match(/<a\b/g) || []).length, 3);
   assert.equal((productNav.match(/<a\b/g) || []).length, 3);
-  assert.equal((homeNav.match(/<span>/g) || []).length, 3);
   assert.equal((productNav.match(/<span>/g) || []).length, 3);
-  assert.match(homeNav, /href="\.\.\/redeem\/\?region=jp"/);
   assert.match(productNav, /href="\.\.\/\.\.\/redeem\/\?region=jp"/);
   assert.match(productNav, /href="\.\.\/index\.html"/);
   assert.match(product, /<body class="product-page">/);
   assert.doesNotMatch(product, /data-menu-button/);
-  assert.match(home, /querySelectorAll\('\.nav-links a\[href\^="#"\]'\)/);
   assert.match(product, /ホワイト/);
   assert.match(product, /パープル/);
   assert.match(product, /product-angle-01\.png/);

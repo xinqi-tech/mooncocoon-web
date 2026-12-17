@@ -39,6 +39,19 @@ class PreviewTest(unittest.TestCase):
         conn.close()
         return status, data
 
+    def test_japanese_campaign_is_static_and_separate_from_product_registration(self):
+        for test_mode in (True, False):
+            self.server.real_test = test_mode
+            with patch.object(preview, 'urlopen') as upstream:
+                for path in ('/jp/', '/jp/index.html', '/jp/creator.css', '/jp/assets/brand-logo.png',
+                             '/jp/who-i-love/', '/jp/who-i-love/app.js', '/jp/who-i-love/model.js',
+                             '/jp/who-i-love/poster.js', '/jp/who-i-love/style.css'):
+                    self.assertEqual(self.request('GET', path)[0], 200, path)
+                self.assertEqual(self.request('GET', '/jp?utm_source=x')[0], 301)
+                for path in ('/jp/product/', '/jp/who-i-love/../product/', '/jp/%2e%2e/README.md'):
+                    self.assertEqual(self.request('GET', path)[0], 404)
+                upstream.assert_not_called()
+
     def test_review_does_not_replace_public_policy_by_default(self):
         status, html = self.request('GET', '/privacy-policy/en/')
         self.assertEqual(status, 200)

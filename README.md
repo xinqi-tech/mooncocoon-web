@@ -12,6 +12,15 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 
 发布后对无后缀路径执行 HTTPS GET，核对无重定向、HTTP 200、`Content-Type: application/json` 和预期 App ID。
 
+## 日本官网与パートナーカード
+
+在仓库根目录运行 `python3 preview_server.py --port 8769`，访问[日站](http://127.0.0.1:8769/jp/)或[五题测评](http://127.0.0.1:8769/jp/who-i-love/)。这个预览只新增日本活动静态文件的访问权限。商品、其他区域和兑换仍按各自入口验证。无需启用短信测试模式。
+
+- 日本首页复用地区、音乐和日站样式，保留日文兑换帮助链接。日本商店未核实，首页与活动页均展示准备中。后续变更时同步核对两处文案和 FAQ。商品邮件与国内预约都独立运行。
+- `jp/who-i-love/model.js` 生成可改写的设定。原始答案、手改标记和当前进度只存在本标签页的会话草稿中。导出不上传。私人图不含二维码，邀请图只使用固定的日语问卷链接和答题短评。中文页继续独立运行。
+- 定向检查用 `node --test tests/jp-*.test.mjs tests/region-selector.test.mjs` 和 `python3 -B -m unittest discover -s tests -p 'test_preview_server.py'`。浏览器测试需要 Playwright 及其 Chromium、WebKit 运行时，用 `node --test tests/jp-creation.browser.cjs` 和 `node --test --test-name-pattern='Regional home and product' tests/redeem.browser.cjs`。两组浏览器测试都拦截请求，使用本地静态文件。
+- 公网发布另行确认。发布后核验 `/jp` 与 `/jp/`、日版问卷和二维码目标，以及 X 和 LINE 内置浏览器。核验前不投放邀请图。
+
 ## 我爱的角色测评
 
 页面入口为 `/who-i-love/`。发布时将整个 `who-i-love/` 目录放入官网静态托管根目录。在本地运行 `python3 preview_server.py --port 8769` 后，访问 [测评预览](http://127.0.0.1:8769/who-i-love/)。

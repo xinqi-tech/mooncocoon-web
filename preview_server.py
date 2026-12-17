@@ -106,7 +106,13 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             self.wfile.write(payload)
             return
         parts = unquote(path).strip('/').split('/')
-        if any(part.startswith('.') for part in parts) or (parts[0] and parts[0] not in PUBLIC_ROOTS):
+        # The Japanese app campaign is static. Do not expose product/waitlist pages here.
+        campaign = '/'.join(parts) in {
+            'jp', 'jp/index.html', 'jp/styles.css', 'jp/creator.css', 'jp/site.js',
+            'jp/assets/brand-logo.png', 'jp/who-i-love'
+        } or (len(parts) == 3 and parts[:2] == ['jp', 'who-i-love'] and
+              parts[2] in {'index.html', 'app.js', 'model.js', 'poster.js', 'style.css'})
+        if any(part.startswith('.') for part in parts) or (parts[0] and parts[0] not in PUBLIC_ROOTS and not campaign):
             self.send_error(404); return
         if self.server.real_test and urlsplit(self.path).path in ('/', '/index.html'):
             html = Path('index.html').read_text(encoding='utf-8')
