@@ -15,12 +15,15 @@ for (const lang of ['ja', 'en']) {
       for (const term of ['iOS', 'Android', 'Google', 'Apple', 'mailto:techxinqi@gmail.com']) {
         assert.ok(html.includes(term), term)
       }
-      assert.ok(html.includes('href="../../' + otherDoc + '/' + lang + '/index.html"'))
-      assert.ok(html.includes('href="../' + (lang === 'ja' ? 'en' : 'ja') + '/index.html"'))
+      assert.ok(html.includes('href="../../' + otherDoc + '/' + lang + '/"'))
+      assert.ok(html.includes('href="../' + (lang === 'ja' ? 'en' : 'ja') + '/"'))
       assert.doesNotMatch(html, /\/jp\/privacy|<script\b|\[Google|\[Apple/)
       for (const [, link] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
         const target = new URL(link, url)
-        if (target.protocol === 'file:') assert.ok(existsSync(target), link)
+        if (target.protocol === 'file:') {
+          if (target.pathname.endsWith('/')) target.pathname += 'index.html'
+          assert.ok(existsSync(target), link)
+        }
         if (link.startsWith('#')) assert.ok(html.includes('id="' + link.slice(1) + '"'))
       }
     })
