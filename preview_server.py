@@ -19,6 +19,15 @@ PUBLIC_ROOTS = {'index.html', 'reservation.js', 'reservation.css', 'app-ui.css',
                 'title-plates.js', 'images', 'videos', 'audio', 'fonts', 'vendor',
                 'privacy-policy', 'account-deletion', 'user-agreement', 'who-i-love'}
 
+# The deployment staging script excludes tests/. Only these drafts may overlay public routes.
+REVIEW_ROUTES = {
+    f'/{doc}/{lang}/{suffix}': f'{doc}/{lang}/index.html'
+    for doc in ('user-agreement', 'privacy-policy')
+    for lang in ('ja', 'en')
+    for suffix in ('', 'index.html')
+}
+REVIEW_ROUTES['/app-policy.css'] = 'app-policy.css'
+
 def preview_host(value, real_test):
     address = ipaddress.IPv4Address(value)
     if address.is_loopback:
@@ -85,7 +94,18 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         if not self.trusted_host(): return
         if self.path.startswith('/api/'):
             return self.proxy()
-        parts = unquote(urlsplit(self.path).path).strip('/').split('/')
+        path = urlsplit(self.path).path
+        if getattr(self.server, 'policy_review', False) and path in REVIEW_ROUTES:
+            draft = Path(self.directory) / 'tests' / 'policy-review' / REVIEW_ROUTES[path]
+            payload = draft.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', self.guess_type(str(draft)) + '; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        parts = unquote(path).strip('/').split('/')
         if any(part.startswith('.') for part in parts) or (parts[0] and parts[0] not in PUBLIC_ROOTS):
             self.send_error(404); return
         if self.server.real_test and urlsplit(self.path).path in ('/', '/index.html'):
@@ -108,6 +128,7 @@ if __name__ == '__main__':
     parser.add_argument('--port', type=int, default=8769)
     parser.add_argument('--host', default='127.0.0.1', help='Loopback by default; --test also permits an explicit LAN IPv4 address')
     parser.add_argument('--test', action='store_true', help='Enable real SMS and reservation writes to fixed TEST API')
+    parser.add_argument('--policy-review', action='store_true', help='Show draft overseas policies at the app URLs')
     args = parser.parse_args()
     try:
         host = preview_host(args.host, args.test)
@@ -115,5 +136,6 @@ if __name__ == '__main__':
         parser.error(str(error))
     server = ThreadingHTTPServer((host, args.port), PreviewHandler)
     server.real_test = args.test
+    server.policy_review = args.policy_review
     print(f'Preview: http://{host}:{server.server_port}/ (test={args.test})', flush=True)
     server.serve_forever()

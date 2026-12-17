@@ -2,6 +2,7 @@
 import http.client
 import importlib.util
 import io
+from functools import partial
 from pathlib import Path
 import threading
 import unittest
@@ -15,7 +16,8 @@ spec.loader.exec_module(preview)
 
 class PreviewTest(unittest.TestCase):
     def setUp(self):
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), preview.PreviewHandler)
+        handler = partial(preview.PreviewHandler, directory=str(Path(preview.__file__).resolve().parent))
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
         self.port = self.server.server_port
         # Socket stays loopback; model the explicit LAN address without exposing the fixture.
         self.server.server_address = ('192.168.1.4', self.port)
@@ -36,6 +38,33 @@ class PreviewTest(unittest.TestCase):
         status, data = response.status, response.read()
         conn.close()
         return status, data
+
+    def test_review_does_not_replace_public_policy_by_default(self):
+        status, html = self.request('GET', '/privacy-policy/en/')
+        self.assertEqual(status, 200)
+        self.assertNotIn(b'Draft', html)
+        self.assertEqual(html, (Path(preview.__file__).parent / 'privacy-policy/en/index.html').read_bytes())
+        for route in ('/user-agreement/ja/', '/privacy-policy/ja/', '/user-agreement/en/',
+                      '/tests/policy-review/privacy-policy/en/', '/app-policy.css'):
+            self.assertEqual(self.request('GET', route)[0], 404, route)
+
+    def test_mobile_policy_routes_and_styles(self):
+        self.server.policy_review = True
+        self.assertEqual(self.request('GET', '/tests/policy-review/privacy-policy/en/')[0], 404)
+        for language in ('ja', 'en'):
+            for document in ('user-agreement', 'privacy-policy'):
+                route = f'/{document}/{language}/'
+                with self.subTest(route=route):
+                    status, html = self.request('GET', route)
+                    self.assertEqual(status, 200)
+                    self.assertIn(b'noindex', html)
+                    self.assertEqual(self.request('GET', route + 'index.html')[1], html)
+                    self.assertIn(f'<html lang="{language}">'.encode(), html)
+                    self.assertIn(f'href="https://www.lunakoru.com{route}"'.encode(), html)
+        for stylesheet in ('/app-policy.css', '/account-deletion/style.css'):
+            status, css = self.request('GET', stylesheet)
+            self.assertEqual(status, 200, stylesheet)
+            self.assertIn(b'{', css)
 
     def test_lan_requires_explicit_test_and_private_address(self):
         self.assertEqual(preview.preview_host('127.0.0.1', False), '127.0.0.1')

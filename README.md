@@ -137,3 +137,11 @@ node tests/recharge-preview-server.mjs --port 8908
 
 - 兑换页直接同源加载由 Google 官方 `v9.0.39` 源码编译的离线校验库，替代手写四地区正则和其他国家码仅校验长度的逻辑。无 CDN、额外接口或 `node_modules` 运行依赖；资源缓存版本统一为 `20261113-phone3`。精确来源、构建和校验摘要见 [实现记录](docs/impl/redeem-code.md#2026-11-13-手机号与后端规范对齐)。
 - 已先观察 Node / Chromium / WebKit 的未分配号段回归失败，再修复；53 类合成向量及 245 地区、2019 项官方示例 corpus 与实际后端 `PhoneNumbers.java` + JDK 11 + Maven `9.0.39` jar 对照一致。仅输出 case ID/统计，无号码日志。本轮没有短信、真实兑换或部署。
+
+## 海外 App 日英协议审阅
+
+在官网根目录运行 `python3 preview_server.py --policy-review`，打开 [日文用户协议](http://127.0.0.1:8769/user-agreement/ja/) 或 [英文隐私政策](http://127.0.0.1:8769/privacy-policy/en/)。页内可切换语言和文档。不加此参数时只看官网当前静态文件。
+
+- [四份待审正文与样式](tests/policy-review/) 按客户端目录排列。官网整站打包工具排除 `tests/`。不要直接上传草案或把仓库根目录原样同步到公网。默认英文隐私页仍使用既有正文。
+- 日本站页脚、首启、登录、设置均沿用 `/user-agreement/ja/` 和 `/privacy-policy/ja/`。日本商城的交易与充值说明单独维护在 `/jp/app/commerce/` 和 `/jp/app/prepaid/`。等专项页面可访问后再添加对应链接。发售通知登记继续使用独立政策。
+- 数据迁移、支付及法务确认后，单独提交正式发布变更。将获批四页和 `app-policy.css` 按相对路径放入网站根目录，替换审核提示为实际生效日，移除草案的 noindex，更新审阅模式及测试。先在默认预览检查四页、注销说明和语言切换，再发布并复验公网与客户端。详见 [Workspace 交接清单](https://github.com/xinqi-tech/aildo-claude-workspace/blob/main/docs/impl/user/overseas-social-login.md#海外-app-协议)。

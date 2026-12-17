@@ -1,0 +1,36 @@
+/* App policy pages extend the shared account-deletion layout. */
+/* Keep pre-consent pages usable on mobile without fetching the large hero or brand font. */
+body::before {
+  background: radial-gradient(ellipse at top, #192f53, #06142f 78%);
+  filter: none;
+}
+.brand { font-family: Georgia, serif; }
+.brand::before {
+  content: "";
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  box-shadow: inset .28em -.18em #c7e5ff;
+}
+.review {
+  padding: .8rem 1rem;
+  border-left: 3px solid #ffd288;
+  background: #302939;
+  color: #ffe1ad;
+}
+.section { scroll-margin-top: 82px; }
+.section p { overflow-wrap: anywhere; }
+h1, h2 {
+  font-family: Georgia, 'Hiragino Mincho ProN', serif;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+@media (max-width: 500px) {
+  .nav { gap: 6px; padding-inline: 12px; }
+  .brand { gap: 6px; font-size: 16px; }
+  .lang { gap: 0; }
+  .lang a { padding-inline: 6px; }
+  h1 { font-size: 32px; }
+  :lang(ja) h1 { font-size: min(7.9vw, 34px); }
+  h2 { font-size: 23px; }
+}
