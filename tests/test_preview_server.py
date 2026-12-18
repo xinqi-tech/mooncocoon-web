@@ -31,11 +31,12 @@ class PreviewTest(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def request(self, method, path, origin=None, host=None, body=None, content_type='application/json'):
+    def request(self, method, path, origin=None, host=None, body=None, content_type='application/json', extra=None):
         conn = http.client.HTTPConnection('127.0.0.1', self.port)
         headers = {'Host': host or f'192.168.1.4:{self.port}'}
         if origin: headers['Origin'] = origin
         if body: headers['Content-Type'] = content_type
+        if extra: headers.update(extra)
         conn.request(method, path, body=body, headers=headers)
         response = conn.getresponse()
         status, data = response.status, response.read()
@@ -100,6 +101,89 @@ class PreviewTest(unittest.TestCase):
             self.assertEqual(self.mail('send', dict(self.address, email=value), 400)['error'], 'invalid_email')
         for consent in (False, 1, 'true'):
             self.assertEqual(self.mail('send', dict(self.address, consent=consent), 400)['error'], 'consent_required')
+        self.assertFalse(self.server.jp_mail.mailboxes)
+
+    def test_jp_test_injection_is_limited_to_app_documents(self):
+        self.use_local_mail()
+        for page in ('/jp/', '/jp/index.html', '/jp/who-i-love/', '/jp/app-unsubscribe/'):
+            self.server.jp_test = False
+            status, body = self.request('GET', page + '?jp_test=1', host=self.host)
+            self.assertEqual(status, 200)
+            self.assertNotIn(b'data-jp-mail', body)
+            self.server.jp_test = True
+            status, body = self.request('GET', page + '?jp_test=0', host=self.host)
+            self.assertEqual(status, 200)
+            self.assertIn(b'data-jp-mail="test"', body)
+        self.assertEqual(self.request('GET', '/', host=self.host)[0], 302)
+        for path in ('/index.html', '/jp/product/', '/jp/unsubscribe/', '/reservation.js',
+                     '/api/reservation-gift/activity', '/api/product-waitlist'):
+            self.assertIn(self.request('GET', path, host=self.host)[0], (403, 404))
+
+    def test_jp_test_proxy_checks_environment_method_origin_and_path(self):
+        self.use_local_mail()
+        path = preview.JP_MAIL + 'send'
+        flag = {'X-JP-App-Test': '1'}
+        payload = json.dumps(dict(self.address, consentVersion='jp-app-v1', source='jp_website'))
+        with patch.object(preview, 'HTTPSConnection') as upstream:
+            self.assertEqual(self.request('POST', path, self.origin, self.host, payload, extra=flag)[0], 403)
+            self.server.jp_test = True
+            self.assertEqual(self.request('POST', path, self.origin, self.host, payload)[0], 403)
+            for method, route, origin, text, expected in (
+                ('POST', path, 'https://other.test', payload, 403),
+                ('PATCH', path, self.origin, payload, 405),
+                ('POST', path + '?url=invalid', self.origin, payload, 404),
+                ('POST', preview.JP_MAIL + '../admin', self.origin, payload, 404),
+                ('POST', path, self.origin, json.dumps(self.address), 400),
+                ('POST', path, self.origin, payload.replace('jp-app-v1', 'other'), 400),
+                ('POST', path, self.origin, payload.replace('jp_website', 'untrusted'), 400),
+                ('POST', path, self.origin, payload.replace('true', 'false'), 400),
+                ('POST', '/api/reservation-gift/sms', self.origin, payload, 403),
+                ('POST', '/api/product-waitlist', self.origin, payload, 403),
+            ):
+                self.assertEqual(self.request(method, route, origin, self.host, text, extra=flag)[0], expected)
+            self.server.real_test = True
+            self.assertEqual(self.request('POST', path, self.origin, self.host, payload, extra=flag)[0], 403)
+            upstream.assert_not_called()
+        self.assertFalse(self.server.jp_mail.mailboxes)
+
+    def test_jp_test_proxy_separates_live_responses_from_simulation(self):
+        self.use_local_mail()
+        self.server.jp_test = True
+        send = dict(self.address, consentVersion='jp-app-v1', source='line')
+        challenge = {'challengeId': 'mail-1', 'expiresIn': 600, 'retryAfter': 60}
+        verify = {'challengeId': 'mail-1', 'code': '012345'}
+        receipt = {'status': 'registered', 'maskedEmail': 'p***@example.test',
+                   'manageToken': 'opaque', 'confirmationSent': False}
+        failed = {'error': 'temporarily_unavailable'}
+        for action, data, upstream_status, raw, expected, result in (
+            ('send', send, 200, dict(challenge, previewCode='012345', email='raw'), 200, challenge),
+            ('verify', verify, 200, dict(receipt, code='012345'), 200, receipt),
+            ('cancel', {'manageToken': 'opaque'}, 200, {'status': 'cancelled'}, 200, {'status': 'cancelled'}),
+            ('unsubscribe', {'token': 'a' * 64}, 200, {'status': 'unsubscribed'}, 200, {'status': 'unsubscribed'}),
+            ('verify', verify, 400, {'error': 'invalid_code', 'code': '012345'}, 400, {'error': 'invalid_code'}),
+            ('send', send, 429, {'error': 'rate_limited', 'retryAfter': 13}, 429,
+                {'error': 'rate_limited', 'retryAfter': 13}),
+            ('send', send, 200, {'result': 0, 'data': challenge}, 502, failed),
+            ('send', send, 302, {'location': preview.PROD}, 502, failed),
+            ('send', send, 500, {'error': 'raw server error'}, 502, failed),
+        ):
+            with patch.object(preview, 'HTTPSConnection') as connection:
+                response = io.BytesIO(json.dumps(raw).encode())
+                response.status = upstream_status
+                response.headers = Message()
+                response.headers['Content-Type'] = 'application/json; charset=utf-8'
+                conn = connection.return_value
+                conn.getresponse.return_value = response
+                status, body = self.request('POST', preview.JP_MAIL + action, self.origin, self.host,
+                                            json.dumps(data), extra={'X-JP-App-Test': '1', 'Cookie': 'ignored=1'})
+                self.assertEqual((status, json.loads(body)), (expected, result))
+                connection.assert_called_once_with(preview.urlsplit(preview.TEST).hostname, timeout=25)
+                method, route, sent, headers = conn.request.call_args.args
+                self.assertEqual((method, route, json.loads(sent)), ('POST', preview.JP_MAIL + action, data))
+                self.assertEqual(headers['Origin'], 'https://www.lunakoru.com')
+                self.assertNotIn('Cookie', headers)
+                self.assertNotIn('X-JP-App-Test', headers)
+                conn.close.assert_called_once()
         self.assertFalse(self.server.jp_mail.mailboxes)
 
     @patch.object(preview, 'monotonic')

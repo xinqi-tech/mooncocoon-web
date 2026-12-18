@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Japanese app-only opt-out. registration.js consumes the URL fragment locally,
+     then submits only on an explicit button click. Hardware uses /jp/unsubscribe/. -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>メール配信の停止｜LunaKoru 日本版</title>
+  <link rel="icon" href="../../images/app-logo.jpg">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../creator.css">
+  <link rel="stylesheet" href="../registration.css">
+  <script defer src="../registration.js"></script>
+</head>
+<body class="creation">
+  <main id="app-unsubscribe">
+    <div class="campaign-dialog">
+      <div class="sheet">
+        <a class="wordmark" href="../"><img src="../../images/lunakoru-moon.png" alt="LunaKoru ホーム"></a>
+        <h1>メール配信の停止</h1>
+        <div id="unsubscribe-test" class="mail-test-note" hidden>テスト環境での登録のみが対象です。</div>
+        <p id="unsubscribe-status" role="status">手続きには JavaScript が必要です。</p>
+        <button id="unsubscribe-confirm" class="action" type="button" hidden>配信を停止する</button>
+        <a class="return-home" href="../">日本公式サイトに戻る</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

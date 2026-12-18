@@ -3,13 +3,14 @@
  */
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
+const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
 const local = 'http://127.0.0.1:8770';
 
-async function fixture(t, browser, width, touch = false, site = origin) {
+async function fixture(t, browser, width, touch = false, site = origin, mailMode = '') {
   const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
   t.after(() => context.close());
   const errors = [];
@@ -20,7 +21,8 @@ async function fixture(t, browser, width, touch = false, site = origin) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
-    const campaign = /^\/jp\/?$/.test(url.pathname) && url.search === '?utm_source=sample';
+    const campaign = /^\/jp\/?$/.test(url.pathname) &&
+      /^\?utm_source=(?:sample|line|X)(?:&jp_mail=test)?$/.test(url.search);
     const versioned = /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname) &&
       /^\?v=[a-zA-Z0-9._-]+$/.test(url.search);
     if (url.origin !== site || request.method() !== 'GET' ||
@@ -37,6 +39,11 @@ async function fixture(t, browser, width, touch = false, site = origin) {
     if (path.endsWith('/')) path += 'index.html';
     const file = join(__dirname, '..', path);
     try {
+      if (mailMode && path.endsWith('/index.html')) {
+        const html = await readFile(file, 'utf8');
+        return route.fulfill({contentType:'text/html; charset=utf-8',
+          body:html.replace('<html lang="ja">', '<html lang="ja" data-jp-mail="' + mailMode + '">')});
+      }
       await route.fulfill({path:file});
     } catch {
       errors.push('Missing asset ' + path);
@@ -51,6 +58,136 @@ async function fixture(t, browser, width, touch = false, site = origin) {
 }
 
 for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' app mail test mode uses explicit consent, real code entry and masked receipt', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 390, false, local, 'test');
+      const sent = [];
+      const email = 'app@example.test', manageToken = 'b'.repeat(64);
+      let failure = true, confirmationSent = false;
+      await page.route(local + '/api/jp-preregistration/*', async route => {
+        const req = route.request();
+        const action = req.url().split('/').pop();
+        sent.push([req.method(), req.headers()['x-jp-app-test'], action, req.postDataJSON()]);
+        if (action === 'send') {
+          if (failure) return route.fulfill({status:503, json:{error:'mail_unavailable'}});
+          return route.fulfill({json:{challengeId:'challenge', expiresIn:600, retryAfter:60}});
+        }
+        if (action === 'verify') return route.fulfill({
+          json:{status:'registered', maskedEmail:'a***@example.test', manageToken, confirmationSent}
+        });
+        if (action === 'cancel') return route.fulfill({json:{status:'cancelled'}});
+        return route.abort();
+      });
+      for (const [path, source] of [['/jp/?utm_source=line','line'], ['/jp/who-i-love/','quiz'],
+          ['/jp/?utm_source=sample','jp_website'], ['/jp/?utm_source=X','x']]) {
+        await page.goto(local + path + '#preregister');
+        await page.waitForSelector('#preregister[open] .mail-test-note');
+        assert.equal(await page.locator('.preview-code, .mail-preview-note').count(), 0);
+        assert.match(await page.innerText('.mail-consent'), /本人確認.*登録完了.*ストア.*配信開始/);
+        await page.fill('.email-field', email);
+        await page.check('.mail-agree');
+        await page.click('.request-code');
+        if (failure) {
+          await page.waitForSelector('.mail-error');
+          assert.match(await page.innerText('.mail-error'), /メールを送信できません/);
+          failure = false;
+          await page.click('.request-code');
+        }
+        await page.waitForSelector('.code-field');
+        assert.deepEqual(sent.at(-1), ['POST','1','send',{email, consent:true, consentVersion:'jp-app-v1', source}]);
+        assert.equal(await page.inputValue('.code-field'), '');
+        await page.fill('.code-field','712345');
+        await page.click('.verify-code');
+        await page.waitForSelector('.mail-confirmation');
+        assert.deepEqual(sent.at(-1), ['POST','1','verify',{challengeId:'challenge', code:'712345'}]);
+        assert.match(await page.innerText('.mail-confirmation'), confirmationSent ? /送信しました/ : /再登録は不要/);
+        assert.ok(await page.evaluate(() => !/app@example|712345|b{64}/.test(
+          location.href + document.body.innerText + JSON.stringify([sessionStorage, localStorage]))));
+        await page.click('.stop-mail');
+        await page.click('.confirm-stop');
+        await page.waitForSelector('.mail-cancelled');
+        assert.deepEqual(sent.at(-1), ['POST','1','cancel',{manageToken}]);
+        confirmationSent = true;
+      }
+    } finally { await browser.close(); }
+  });
+
+  test(engine.name() + ' app unsubscribe requires confirmation and never exposes test mode to the static host', async t => {
+    const browser = await engine.launch();
+    try {
+      const token = 'a'.repeat(64), path = '/jp/app-unsubscribe/';
+      const page = await fixture(t, browser, 320, false, local, 'test');
+      const posts = [];
+      await page.route(local + '/api/jp-preregistration/unsubscribe', async route => {
+        const request = route.request();
+        posts.push([request.method(), request.headers()['x-jp-app-test'], request.postDataJSON()]);
+        if (posts.length === 1) return route.fulfill({status:503,json:{error:'temporarily_unavailable'}});
+        return route.fulfill({json:{status:'unsubscribed'}});
+      });
+      await page.goto(local + path + '#token=invalid');
+      assert.equal(await page.isVisible('#unsubscribe-confirm'), false);
+      assert.match(await page.innerText('#unsubscribe-status'), /無効/);
+      await page.goto(local + path + 'index.html#token=' + token);
+      await page.waitForSelector('#unsubscribe-confirm');
+      assert.equal(page.url(),local + path + 'index.html');
+      assert.ok(await page.evaluate(() => !/a{64}/.test(document.documentElement.innerHTML +
+        JSON.stringify([sessionStorage, localStorage])) && document.body.scrollWidth <= innerWidth));
+      assert.deepEqual(posts, []);
+      await page.click('#unsubscribe-confirm');
+      await page.waitForSelector('#unsubscribe-status:has-text("もう一度")');
+      await page.click('#unsubscribe-confirm');
+      await page.waitForSelector('#unsubscribe-confirm', {state:'hidden'});
+      assert.match(await page.innerText('#unsubscribe-status'), /受け付け/);
+      assert.deepEqual(posts, Array(2).fill(['POST','1',{token}]));
+      for (const marker of ['', 'test']) {
+        const live = await fixture(t, browser, 390, false, origin, marker);
+        await live.addInitScript(() => { localStorage.jpMail = 'test'; });
+        await live.goto(origin + '/jp/?utm_source=sample&jp_mail=test#preregister');
+        await live.waitForSelector('#preregister[open]');
+        assert.equal(await live.locator('.mail-start, .mail-preview-note, .mail-test-note').count(), 0);
+        await live.goto(origin + path + '#token=' + token);
+        assert.equal(await live.isVisible('#unsubscribe-confirm'), false);
+        assert.equal(live.url(), origin + path);
+      }
+    } finally { await browser.close(); }
+  });
+
+  test(engine.name() + ' only an approved release document on the official origin targets the production API', async t => {
+    const browser = await engine.launch();
+    try {
+      const api = 'https://1259219143-fp8pc6xpyz.ap-guangzhou.tencentscf.com/api/jp-preregistration/';
+      const page = await fixture(t, browser, 390, false, origin, 'release');
+      const posts = [];
+      await page.route(api + '*', async route => {
+        const req = route.request();
+        const headers = {'Access-Control-Allow-Origin':origin, 'Access-Control-Allow-Headers':'Content-Type',
+          'Access-Control-Allow-Methods':'POST'};
+        if (req.method() === 'OPTIONS') return route.fulfill({status:204,headers});
+        posts.push([req.method(), req.url(), req.headers()['x-jp-app-test']]);
+        return route.fulfill({headers, json:req.url().endsWith('unsubscribe') ? {status:'unsubscribed'} :
+          {challengeId:'release', expiresIn:600, retryAfter:60}});
+      });
+      await page.goto(origin + '/jp/?utm_source=X&jp_mail=test#preregister');
+      await page.waitForSelector('.mail-start');
+      assert.equal(await page.locator('.preview-code, .mail-preview-note, .mail-test-note').count(), 0);
+      await page.fill('.email-field','app@example.test');
+      await page.check('.mail-agree');
+      await page.click('.request-code');
+      await page.waitForSelector('.code-field');
+      await page.goto(origin + '/jp/app-unsubscribe/#token=' + 'd'.repeat(64));
+      await page.waitForSelector('#unsubscribe-confirm');
+      assert.equal(await page.isVisible('#unsubscribe-test'), false);
+      await page.click('#unsubscribe-confirm');
+      await page.waitForSelector('#unsubscribe-status:has-text("受け付け")');
+      assert.deepEqual(posts, [['POST',api + 'send',undefined],['POST',api + 'unsubscribe',undefined]]);
+      const other = await fixture(t,browser,390,false,local,'release');
+      await other.goto(local + '/jp/#preregister');
+      await other.waitForSelector('#preregister[open]');
+      assert.equal(await other.locator('.mail-start').count(), 0);
+    } finally { await browser.close(); }
+  });
+
   test(engine.name() + ' Japanese feature tabs, original clips and desktop PV', async t => {
     const browser = await engine.launch();
     try {

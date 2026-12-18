@@ -1,7 +1,8 @@
 /**
  * @fileoverview Japanese campaign dialogs shared by the homepage and the quiz.
  * The existing quiz runs in its own same-origin viewport, with the same session draft.
- * Only a loopback preview uses the isolated mail simulator in preview_server.py.
+ * Only the loopback --jp-test server opts into real test mail. Public registration
+ * remains closed unless the official release documents are explicitly prepared.
  */
 (() => {
   'use strict';
@@ -29,13 +30,23 @@
     return;
   }
 
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  const mode = document.documentElement.dataset.jpMail;
+  const simulated = local && !mode;
+  const test = local && mode === 'test';
+  const release = location.origin === 'https://www.lunakoru.com' && mode === 'release';
+  const testNote = 'テスト環境です。入力したアドレスに実際にメールを送信します。';
+  if (document.getElementById('app-unsubscribe')) {
+    setupUnsubscribe();
+    return;
+  }
+
   const registration = document.getElementById('preregister');
   const quiz = document.getElementById('quiz');
   const panels = [...document.querySelectorAll('.campaign-dialog')];
-  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
   // Text editing in a direct quiz link must not advance the underlying card deck.
   registration.addEventListener('keydown', event => event.stopPropagation());
-  if (local) setupMail(registration);
+  if (simulated || test || release) setupMail(registration);
   let opener;
   function loadQuiz() {
     const mounted = quiz.querySelector('iframe');
@@ -99,6 +110,69 @@
   addEventListener('hashchange', sync);
   sync();
 
+  async function post(action, payload) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), simulated ? 10000 : 30000);
+    const headers = {'Content-Type':'application/json'};
+    if (test) headers['X-JP-App-Test'] = '1';
+    const base = release ? 'https://1259219143-fp8pc6xpyz.ap-guangzhou.tencentscf.com' : '';
+    try {
+      const response = await fetch(base + '/api/jp-preregistration/' + action, {
+        method:'POST', credentials:'omit', cache:'no-store', mode:release ? 'cors' : 'same-origin',
+        redirect:'error', referrerPolicy:'origin', headers, body:JSON.stringify(payload),
+        signal:controller.signal
+      });
+      const data = await response.json();
+      if (!data || typeof data !== 'object' || (!response.ok && !data.error)) {
+        return {error:'temporarily_unavailable'};
+      }
+      return data;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function setupUnsubscribe() {
+    const match = /^#token=([0-9a-f]{64})$/.exec(location.hash);
+    // Remove the fragment before the visitor can copy the URL or follow another link.
+    history.replaceState(null, '', location.pathname);
+    const status = document.getElementById('unsubscribe-status');
+    const button = document.getElementById('unsubscribe-confirm');
+    const warning = document.getElementById('unsubscribe-test');
+    if (test) warning.hidden = false;
+    if (!test && !release) {
+      status.textContent = 'このページでは配信を停止できません。メールに記載されたリンクをご利用ください。';
+      return;
+    }
+    if (!match) {
+      status.textContent = 'リンクが無効です。受信した最新のメールから開き直してください。';
+      return;
+    }
+    status.textContent = 'LunaKoru 日本版アプリの事前登録に関するメール配信を停止しますか？';
+    button.hidden = false;
+    button.onclick = async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      status.textContent = '配信停止の手続き中です。';
+      try {
+        const result = await post('unsubscribe', {token:match[1]});
+        if (result.status === 'unsubscribed' && !result.error) {
+          status.textContent = 'メールの配信停止を受け付けました。';
+          button.hidden = true;
+          button.onclick = null;
+          return;
+        }
+        if (result.error === 'invalid_token') {
+          status.textContent = 'リンクが無効です。受信した最新のメールから開き直してください。';
+          button.hidden = true;
+          return;
+        }
+      } catch { /* A failed request leaves the confirmation button available. */ }
+      status.textContent = '配信停止を確認できませんでした。時間をおいて、もう一度お試しください。';
+      button.disabled = false;
+    };
+  }
+
   function setupMail(dialog) {
     const sheet = dialog.querySelector('.sheet');
     const gifts = sheet.querySelector('.see-gifts');
@@ -108,34 +182,36 @@
     sheet.classList.add('mail-sheet');
     // This template is constant. Dynamic values always use textContent or value.
     title.insertAdjacentHTML('afterend', [
-      '<div class="mail-preview-note">プレビュー専用・実際のメールは届きません</div>',
+      simulated ? '<div class="mail-preview-note">プレビュー専用・実際のメールは届きません</div>' : '',
+      test ? '<div class="mail-test-note">' + testNote + '</div>' : '',
       '<form class="mail-start" novalidate>',
-      '  <p>日本版の配信開始をメールでお知らせします。</p>',
+      '  <p>ストアでの事前登録開始と日本版の配信開始をメールでお知らせします。</p>',
       '  <label class="mail-label" for="jp-email">メールアドレス</label>',
       '  <input class="email-field" id="jp-email" type="email" inputmode="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="name@example.com">',
-      '  <label class="mail-consent"><input class="mail-agree" type="checkbox" required><span>本人確認と配信開始のお知らせにメールアドレスを使用することに同意します。</span></label>',
+      '  <label class="mail-consent"><input class="mail-agree" type="checkbox" required><span>本人確認、登録完了のご連絡、ストアでの事前登録開始と日本版の配信開始のお知らせをメールで受け取ることに同意します。</span></label>',
       '  <button class="action request-code" type="submit">認証コードを送る</button>',
       '</form>',
       '<form class="mail-verify" hidden novalidate>',
       '  <p><strong class="mail-address"></strong> 宛ての<br>6桁の認証コードを入力してください。</p>',
-      '  <button type="button" class="preview-code"><span>テストメール</span><b></b><span>入力する</span></button>',
+      simulated ? '  <button type="button" class="preview-code"><span>テストメール</span><b></b><span>入力する</span></button>' : '',
       '  <input class="code-field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-label="6桁の認証コード" placeholder="000000" required>',
       '  <p class="mail-time"></p>',
       '  <button class="action verify-code" type="submit">認証して事前登録する</button>',
       '  <div class="mail-tools"><button type="button" class="change-email">アドレスを変更</button><button type="button" class="resend-code">再送する</button></div>',
       '</form>',
       '<div class="mail-complete" hidden>',
-      '  <p><strong class="mail-address"></strong> に<br>日本版の配信開始をお知らせします。</p>',
+      '  <p><strong class="mail-address"></strong> 宛てに<br>ストアでの事前登録開始と日本版の配信開始をお知らせします。</p>',
+      '  <p class="mail-confirmation" role="status" hidden></p>',
       '  <p class="mail-detail">ストアでの予約や自動インストールは行われません。</p>',
       '  <button type="button" class="action mail-done"></button>',
       '  <div class="mail-tools"><button type="button" class="other-email">別のアドレスで登録</button><button type="button" class="stop-mail">登録を解除</button></div>',
       '</div>',
       '<div class="mail-confirm" hidden>',
-      '  <p><strong class="mail-address"></strong> への<br>配信開始のお知らせを停止しますか？</p>',
+      '  <p><strong class="mail-address"></strong> への<br>お知らせの配信を停止しますか？</p>',
       '  <button type="button" class="action keep-mail">登録を続ける</button>',
       '  <button type="button" class="confirm-stop">登録を解除する</button>',
       '</div>',
-      '<div class="mail-cancelled" hidden><p>配信開始のお知らせを停止しました。</p>',
+      '<div class="mail-cancelled" hidden><p>お知らせの配信を停止しました。</p>',
       '  <button type="button" class="action new-mail">もう一度登録する</button>',
       '</div>',
       '<p class="mail-error" role="alert" hidden></p>'
@@ -145,6 +221,8 @@
     const agreed = get('.mail-agree');
     const code = get('.code-field');
     const retry = get('.resend-code');
+    const inbox = get('.preview-code');
+    const confirmation = get('.mail-confirmation');
     const error = get('.mail-error');
     const screens = {start:'メールで事前登録', verify:'認証コードを入力', complete:'事前登録完了',
       confirm:'事前登録の解除', cancelled:'登録を解除しました'};
@@ -154,6 +232,10 @@
       invalid_code:'認証コードが違います。最新のコードをご確認ください。',
       expired:'有効期限が切れました。コードを再送してください。',
       locked:'入力回数の上限に達しました。コードを再送してください。',
+      mail_unavailable:'現在メールを送信できません。時間をおいて、もう一度お試しください。',
+      delivery_failed:'認証メールを送信できませんでした。メールアドレスをご確認ください。',
+      temporarily_unavailable:'一時的にご利用いただけません。時間をおいて、もう一度お試しください。',
+      invalid_request:'ページを再読み込みして、もう一度お試しください。',
       invalid_token:'登録情報を確認できません。メールアドレスをもう一度認証してください。'
     };
     let step = 'start', busy = false, challenge, expiresAt, resendAt, timer, receipt;
@@ -171,7 +253,8 @@
         : locked ? errors.locked : errors.expired;
       retry.disabled = busy || wait > 0;
       retry.textContent = wait ? '再送まで ' + wait + '秒' : '再送する';
-      code.disabled = get('.verify-code').disabled = get('.preview-code').disabled = busy || !left;
+      code.disabled = get('.verify-code').disabled = busy || !left;
+      if (inbox) inbox.disabled = code.disabled;
       if (!left && !wait) clearInterval(timer);
     }
     function refresh() {
@@ -189,6 +272,7 @@
       for (const name of Object.keys(screens)) get('.mail-' + name).hidden = name !== next;
       title.textContent = next === 'complete' && receipt.status === 'already_registered' ? '登録済みです' : screens[next];
       title.setAttribute('aria-live', 'polite');
+      if (test) get('.mail-test-note').textContent = next === 'start' ? testNote : 'テスト環境です。';
       if (gifts) gifts.hidden = !['start','complete'].includes(next);
       dialog.scrollTop = 0;
       refresh();
@@ -205,17 +289,10 @@
       sheet.setAttribute('aria-busy','true');
       const controls = sheet.querySelectorAll('input,button:not(.dismiss)');
       controls.forEach(control => control.disabled = true);
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
       let data;
       try {
-        const response = await fetch('/api/jp-preregistration/' + action, {
-          method:'POST', credentials:'omit', cache:'no-store', mode:'same-origin', redirect:'error',
-          referrerPolicy:'origin', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(payload), signal:controller.signal
-        });
-        data = await response.json();
-        if (!response.ok || data.error) {
+        data = await post(action, payload);
+        if (data.error) {
           if (data.error === 'rate_limited') {
             const seconds = Math.ceil(Number(data.retryAfter) || 60);
             if (step === 'verify') resendAt = Date.now() + seconds * 1000;
@@ -235,7 +312,6 @@
         notice('通信できませんでした。接続を確認して、もう一度お試しください。');
         return;
       } finally {
-        clearTimeout(timeout);
         busy = false;
         sheet.removeAttribute('aria-busy');
         controls.forEach(control => control.disabled = false);
@@ -253,8 +329,15 @@
         agreed.focus();
         return notice(errors.consent_required);
       }
-      request('send', {email:email.value, consent:true}, data => {
-        if (!data.challengeId || !/^\d{6}$/.test(data.previewCode) || !(data.expiresIn > 0) || !(data.retryAfter >= 0)) {
+      const payload = {email:email.value, consent:true};
+      if (!simulated) {
+        const channel = new URLSearchParams(location.search).get('utm_source')?.toLowerCase();
+        payload.source = ['x','line'].includes(channel) ? channel : !quiz || quiz.open ? 'quiz' : 'jp_website';
+        payload.consentVersion = 'jp-app-v1';
+      }
+      request('send', payload, data => {
+        if (!data.challengeId || (simulated && !/^\d{6}$/.test(data.previewCode)) ||
+            !(data.expiresIn > 0) || !(data.retryAfter >= 0)) {
           return notice('認証コードを取得できませんでした。');
         }
         locked = false;
@@ -262,7 +345,7 @@
         expiresAt = Date.now() + data.expiresIn * 1000;
         resendAt = Date.now() + data.retryAfter * 1000;
         get('.mail-verify .mail-address').textContent = email.value;
-        get('.preview-code b').textContent = data.previewCode;
+        if (inbox) inbox.querySelector('b').textContent = data.previewCode;
         code.value = '';
         show('verify');
       });
@@ -271,7 +354,7 @@
       challenge = null;
       code.value = '';
       agreed.checked = false;
-      get('.preview-code b').textContent = '';
+      if (inbox) inbox.querySelector('b').textContent = '';
       get('.mail-verify .mail-address').textContent = '';
       show('start');
     }
@@ -279,8 +362,8 @@
     get('.mail-start').onsubmit = event => { event.preventDefault(); send(); };
     get('.change-email').onclick = editAddress;
     retry.onclick = send;
-    get('.preview-code').onclick = () => {
-      code.value = get('.preview-code b').textContent;
+    if (inbox) inbox.onclick = () => {
+      code.value = inbox.querySelector('b').textContent;
       notice();
       get('.verify-code').focus();
     };
@@ -293,7 +376,8 @@
       if (Date.now() >= expiresAt) return tick();
       if (!/^\d{6}$/.test(code.value)) return notice('6桁の数字を入力してください。');
       request('verify', {challengeId:challenge, code:code.value}, data => {
-        if (!['registered','already_registered'].includes(data.status) || !data.maskedEmail || !data.manageToken) {
+        if (!['registered','already_registered'].includes(data.status) || !data.maskedEmail || !data.manageToken ||
+            (!simulated && typeof data.confirmationSent !== 'boolean')) {
           return notice('登録を確認できませんでした。もう一度お試しください。');
         }
         receipt = data;
@@ -301,7 +385,10 @@
         agreed.checked = false;
         challenge = null;
         code.value = '';
-        get('.preview-code b').textContent = '';
+        if (inbox) inbox.querySelector('b').textContent = '';
+        confirmation.hidden = simulated || (data.status === 'already_registered' && !data.confirmationSent);
+        confirmation.textContent = confirmation.hidden ? '' : data.confirmationSent ? '登録完了メールを送信しました。'
+          : '登録は完了しましたが、確認メールを送信できませんでした。再登録は不要です。';
         sheet.querySelectorAll('.mail-address').forEach(item => item.textContent = data.maskedEmail);
         show('complete');
       });
