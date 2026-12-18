@@ -198,7 +198,11 @@ test("国内站不链接日本站，日本 App 与商品提醒入口分开", asy
   assert.match(home, /id="preregister"/);
   assert.match(home, /事前登録は準備中です/);
   assert.match(home, /href="\.\.\/jp\/who-i-love\/"/);
-  assert.match(home, /href="\.\.\/jp\/who-i-love\/#blank"/);
+  assert.doesNotMatch(home, /#blank|白紙からつくる|事前登録について/);
+  assert.match(home, /class="hero-logo" src="\.\.\/images\/lunakoru-moon\.png"/);
+  assert.match(home, /class="register-link" href="#preregister"[^>]*>事前登録</);
+  assert.match(home, /class="gift-link" href="#benefits"/);
+  assert.match(home, /<dialog id="benefits"/);
   assert.match(home, /href="\.\.\/redeem\/\?region=jp"/);
   assert.doesNotMatch(home, /公式設定|product\/index|data-waitlist|<form|reservation\.js|data-reservation-entry|\/api\/reservation-gift|class="loader"|douyin\.com|instagram\.com|x\.com\//);
   for (const pathname of ["/jp", "/jp/", "/jp/index.html"]) {

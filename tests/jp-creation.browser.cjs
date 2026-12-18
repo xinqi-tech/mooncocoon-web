@@ -8,7 +8,7 @@ const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
 
-async function fixture(t, browser, width, touch = false) {
+async function fixture(t, browser, width, touch = false, site = origin) {
   const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
   t.after(() => context.close());
   const errors = [];
@@ -22,7 +22,7 @@ async function fixture(t, browser, width, touch = false) {
     const campaign = /^\/jp\/?$/.test(url.pathname) && url.search === '?utm_source=sample';
     const versioned = /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname) &&
       /^\?v=[a-zA-Z0-9._-]+$/.test(url.search);
-    if (url.origin !== origin || request.method() !== 'GET' ||
+    if (url.origin !== site || request.method() !== 'GET' ||
         !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|(?:region\.js|title-plates\.js|app-ui\.css)$|videos\/[\w/-]+\.(?:jpg|mp4)$|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
         (url.search && !campaign && !versioned)) {
       errors.push('Unexpected request');
@@ -88,6 +88,42 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
+  test(engine.name() + ' local gift preview, platform status and dismissal', async t => {
+    const browser = await engine.launch();
+    const local = 'http://127.0.0.1:8770';
+    try {
+      const page = await fixture(t, browser, 320, false, local);
+      await page.goto(local + '/jp/');
+      for (const [width,height] of [[320,568],[390,844],[1240,820]]) {
+        await page.setViewportSize({width,height});
+        await page.focus('.gift-link');
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('#benefits[open]');
+        assert.match(await page.innerText('#benefits'), /日本版の特典は未定/);
+        assert.deepEqual(await page.locator('.gifts strong').allTextContents(),
+          ['月の約束','オーシャンハート','インディゴ・ウィークエンド']);
+        await page.locator('.gifts img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+        assert.ok(await page.locator('#benefits').evaluate(sheet =>
+          sheet.scrollWidth <= sheet.clientWidth && sheet.scrollHeight <= sheet.clientHeight));
+        await page.click('#benefits .register-link');
+        await page.waitForSelector('#preregister[open]');
+        assert.equal(await page.locator('dialog[open]').count(), 1);
+        await page.click('#preregister .dismiss');
+        await page.waitForURL(local + '/jp/');
+        await page.waitForSelector('.gift-link:focus');
+      }
+      await page.click('#hero .register-link');
+      await page.waitForSelector('#preregister[open]');
+      await page.mouse.click(4, 4);
+      await page.waitForURL(local + '/jp/');
+      await page.click('.nav-links a[href="#preregister"]');
+      await page.waitForSelector('#preregister[open]');
+      await page.goBack();
+      await page.waitForSelector('dialog[open]', {state:'hidden'});
+      assert.equal(await page.locator('form, input[type=email], input[type=tel]').count(), 0);
+    } finally { await browser.close(); }
+  });
+
   test(engine.name() + ' Japanese home, responsive composition and store readiness', async t => {
     const browser = await engine.launch();
     try {
@@ -97,8 +133,16 @@ for (const engine of [chromium, webkit]) {
       assert.match(await page.innerText('#preregister'), /準備中/);
       assert.equal(await page.locator('form').count(), 0);
       assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv_720\.mp4(?:\?|$)/);
-      assert.equal(await page.getAttribute('.intro .action[href$="/who-i-love/"]','href'), '../jp/who-i-love/');
-      assert.equal(await page.getAttribute('.blank','href'), '../jp/who-i-love/#blank');
+      assert.deepEqual(await page.locator('.stores span').allTextContents(), ['準備中','準備中']);
+      assert.equal(await page.locator('.stores a, #preregister input, #hero a[href*="#blank"]').count(), 0);
+      await page.click('#preregister .see-gifts');
+      await page.waitForSelector('#benefits[open]');
+      assert.match(await page.innerText('#benefits'), /特典は未定/);
+      assert.equal(await page.locator('.gifts').count(), 0, 'Unconfirmed rewards stay off the public page');
+      await page.keyboard.press('Escape');
+      await page.waitForURL(origin + '/jp/?utm_source=sample');
+      assert.equal(await page.locator('dialog[open]').count(), 0);
+      assert.equal(await page.getAttribute('.quiz-link','href'), '../jp/who-i-love/');
       assert.ok(await page.isVisible('#hero a[href="#preregister"]'));
       assert.ok(await page.isVisible('#faq'));
       for (const width of [320,390,430,768,1240]) {
@@ -110,15 +154,16 @@ for (const engine of [chromium, webkit]) {
           const sound = nav.querySelector('.bgm-toggle').getBoundingClientRect();
           return logo.height <= 46 && Math.abs(logo.top - sound.top) < 3;
         }), 'single-line brand and sound controls at ' + width);
-        for (const link of ['.intro .action[href$="/who-i-love/"]','#hero a[href="#preregister"]']) {
+        for (const link of ['.quiz-link','#hero .register-link','.gift-link']) {
           assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
         }
       }
       await page.click('label[for=shy]');
       assert.match(await page.innerText('blockquote:visible'), /会いたかった/);
-      await page.click('.intro .action[href$="/who-i-love/"]');
+      await page.click('.quiz-link');
       await page.waitForSelector('#choices button');
       assert.equal(page.url(), quiz);
+      assert.ok(await page.isVisible('#blank'));
       const front = page.locator('#choices button[data-active=true]');
       assert.equal(await page.locator('#step .q-star').count(), 5);
       assert.equal(await page.locator('#choices button').count(), 4);
