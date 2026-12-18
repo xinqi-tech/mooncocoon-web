@@ -230,7 +230,8 @@ test('Regional home and product links remain reachable with single-line labels a
     return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size===1;
    }));
    check(singleLine,'regional navigation labels remain on one line '+width+' '+region+' '+product);
-   await page.locator('.nav-links a[href*="redeem"]').click();await page.waitForURL('**/redeem/?region='+region);
+   const links=region==='jp'&&!product?'footer':'.nav-links';
+   await page.locator(links+' a[href*="redeem"]').click();await page.waitForURL('**/redeem/?region='+region);
    await page.waitForFunction(()=>!document.getElementById('submit').disabled);
    check(await page.locator('#countryCode').inputValue()===({jp:'+81',sg:'+65',us:'+1'})[region],'regional link sets calling code');
   }finally{await context.close()}

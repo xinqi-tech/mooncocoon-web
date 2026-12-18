@@ -1,0 +1,200 @@
+<!doctype html>
+<!-- Japanese five-question journey. model.js produces a private, editable draft.
+     The Japanese result uses the original portraits. Invitation codes point only to this questionnaire. -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06142f">
+  <script>
+    if (location.pathname.endsWith('/who-i-love')) {
+      location.replace(location.pathname + '/' + location.search + location.hash);
+    }
+  </script>
+  <title>5つの質問でつくるパートナーカード｜LunaKoru</title>
+  <meta name="description" content="心が動くひと言を選んで、あなたの理想のAIパートナーを一枚のカードに。すべての設定を自由に書き換えられます。">
+  <link rel="canonical" href="https://www.lunakoru.com/jp/who-i-love/">
+  <meta property="og:title" content="あなたはどんな人に惹かれる？｜LunaKoru">
+  <meta property="og:description" content="5つの質問で、あなただけのパートナーカードをつくろう。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:url" content="https://www.lunakoru.com/jp/who-i-love/">
+  <meta property="og:image" content="https://www.lunakoru.com/images/bg.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../images/app-logo.jpg">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../creator.css">
+  <!-- Load the original layout and artwork, never the Chinese character-matching script. -->
+  <link rel="stylesheet" href="../../who-i-love/style.css?v=20261120-fit">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="../../vendor/qrcode-generator.js"></script>
+  <script defer src="poster.js"></script>
+  <link rel="stylesheet" href="../registration.css">
+  <script defer src="app.js"></script>
+  <script defer src="../registration.js"></script>
+</head>
+<body class="creation quiz" data-screen="question">
+  <header class="quiz-header">
+    <a class="wordmark" href="../"><img src="../assets/brand-logo.png" alt="LunaKoru ホーム"></a>
+    <a href="#preregister" data-register aria-haspopup="dialog">事前登録</a>
+  </header>
+  <main>
+    <button type="button" class="minor" id="exit-quiz">診断を閉じる</button>
+    <p id="memory" role="alert" hidden>一時保存ができません。このページを離れる前に、設定をコピーするか画像で保存してください。</p>
+    <noscript>カードをつくるにはJavaScriptを有効にしてください。</noscript>
+    <div id="who-i-love">
+      <div class="stage-frame">
+        <div class="q-stage">
+          <div class="q-screen">
+            <header class="q-top">
+              <button type="button" class="q-restart" data-action="clear" hidden>もう一度</button>
+              <a class="q-logo" href="../"><img src="../assets/brand-logo.png" alt="LunaKoru ホーム"></a>
+            </header>
+            <section class="q-quiz" id="question" hidden>
+              <div class="q-heading">
+                <p id="step" class="q-count" role="img"></p>
+                <h1 class="q-question" tabindex="-1"></h1>
+              </div>
+              <div id="jump" role="group" aria-label="見直す質問" hidden></div>
+              <div id="choices" class="q-deck" role="group" aria-label="左右にスワイプするか、矢印キーでカードをめくってください。手前のカードを選ぶと次に進みます。"></div>
+              <div class="q-bottom">
+                <button type="button" id="back" class="q-back">前の質問</button>
+              </div>
+            </section>
+            <section class="q-result" id="result" hidden>
+              <h1 class="q-result-intro" tabindex="-1">あなたが心をひかれる人</h1>
+              <div class="q-flip-stage">
+                <div class="q-flipper">
+                  <button id="flip" class="q-face q-analysis" type="button">
+                    <span class="q-foil" aria-hidden="true"></span>
+                    <span class="q-glare" aria-hidden="true"></span>
+                    <span class="q-rim" aria-hidden="true"></span>
+                    <span class="q-analysis-kicker">あなたの答えに隠れたときめき</span>
+                    <strong class="q-analysis-title" id="summary"></strong>
+                    <span class="q-evidence" id="evidence"></span>
+                    <span class="q-reading" id="reading"></span>
+                    <span class="q-flip-cta">めくって、彼に会う</span>
+                  </button>
+                  <section id="person" class="q-face q-person" aria-labelledby="person-name" aria-hidden="true" inert>
+                    <div class="q-material-bed" aria-hidden="true">
+                      <div class="q-scene"></div>
+                      <div class="q-sparkles"></div>
+                      <span class="q-foil"></span><span class="q-glare"></span><span class="q-sweep"></span>
+                    </div>
+                    <div class="q-person-art">
+                      <img id="portrait" alt="" draggable="false">
+                      <span class="q-clothes-foil" aria-hidden="true"></span>
+                    </div>
+                    <div class="q-person-shade" aria-hidden="true"></div>
+                    <span class="q-rim" aria-hidden="true"></span><span class="q-sweep" aria-hidden="true"></span>
+                    <div class="q-person-caption">
+                      <p class="q-person-label">あなたの心に響く人</p>
+                      <h2 id="person-name"></h2>
+                      <p class="q-person-meta" id="person-meta"></p>
+                      <blockquote id="person-line"></blockquote>
+                      <button type="button" class="q-flip-back" id="analysis">診断を見直す</button>
+                    </div>
+                    <button type="button" class="q-portrait-retry" id="portrait-retry" hidden>画像を再読み込み</button>
+                  </section>
+                </div>
+              </div>
+              <div class="q-result-controls" id="portrait-actions" hidden>
+                <div class="q-save-wrap">
+                  <button type="button" class="q-save-card" id="portrait-save">カードを保存</button>
+                  <p class="q-save-guide">診断で出会った彼を<br>画像で残せます。</p>
+                </div>
+                <figure class="q-invite-qr">
+                  <figcaption>QRコードで診断</figcaption>
+                  <img id="quiz-qr" width="129" height="129" alt="日本語の診断ページを開くQRコード">
+                </figure>
+                <div class="q-share-panel">
+                  <div class="q-share-buttons">
+                    <button type="button" data-action="edit">自由に編集する</button>
+                    <button type="button" id="portrait-invite">友だちを誘う</button>
+                  </div>
+                </div>
+              </div>
+              <div class="result-links">
+                <button class="minor" data-action="review">回答を見直す</button>
+                <a href="#preregister" data-register aria-haspopup="dialog">事前登録</a>
+              </div>
+            </section>
+            <div class="q-live" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <div class="quiz-tools" aria-label="質問の操作" role="group">
+        <p id="help">左右にスワイプして、心に響くカードをタップ。</p>
+        <div id="pager">
+          <button id="prev" aria-label="前の候補">←</button>
+          <span id="position"></span>
+          <button id="next" aria-label="次の候補">→</button>
+        </div>
+        <button id="mode" type="button">一覧で見る</button>
+        <button id="blank" type="button">白紙からつくる</button>
+      </div>
+    </div>
+    <section id="profile" hidden>
+      <div class="glass">
+        <p class="kicker">パートナーカード</p>
+        <h1 tabindex="-1"></h1>
+        <dl></dl>
+      </div>
+      <button type="button" class="minor" id="show-match" hidden>診断で出会った彼を見る</button>
+      <div class="actions">
+        <button class="action" data-action="edit">自由に編集する</button>
+        <button class="secondary" id="save">自分用に画像で保存</button>
+        <button class="secondary" id="copy">設定をコピー</button>
+        <button class="secondary" id="invite">招待用のカードを確認</button>
+      </div>
+      <p class="hint">自分用の画像にはすべての設定が入ります。<br>アプリへの自動取り込みには対応していません。</p>
+      <p id="notice" role="status"></p>
+      <div class="row">
+        <button data-action="review">回答を見直す</button>
+        <button data-action="clear">最初からやり直す</button>
+      </div>
+    </section>
+    <section id="edit" hidden>
+      <h1 tabindex="-1">私の設定</h1>
+      <button type="button" class="minor" id="return-match" hidden>診断カードに戻る</button>
+      <p class="hint">どの項目も自由に書き換えられます。<br>空欄はカードに表示されません。</p>
+      <form id="editor">
+        <div id="core"></div>
+        <details id="more"><summary>もっと詳しく設定する</summary></details>
+        <p class="hint">下書きはこのタブだけに一時保存されます。<br>閉じる前にカードを保存してください。</p>
+        <div class="row">
+          <button type="button" data-action="review">回答を見直す</button>
+          <button type="button" data-action="clear">下書きを消してやり直す</button>
+        </div>
+        <div class="sticky">
+          <p id="error" role="alert"></p>
+          <button class="action" type="submit">プレビューを見る</button>
+        </div>
+      </form>
+    </section>
+    <dialog id="output" aria-labelledby="output-title">
+      <div class="row">
+        <h2 id="output-title"></h2>
+        <button type="button" id="close" aria-label="閉じる">×</button>
+      </div>
+      <p id="warning"></p>
+      <div id="images"></div>
+      <div id="share">
+        <p>QRコードとリンクから、新しい質問ページが開きます。</p>
+        <button class="secondary" id="copy-link">招待リンクをコピー</button>
+        <button class="action" id="share-image">画像をシェア</button>
+      </div>
+      <p id="export-status" role="status"></p>
+      <textarea id="manual-copy" aria-label="コピー用テキスト" readonly hidden></textarea>
+    </dialog>
+  </main>
+  <dialog id="preregister" class="campaign-dialog" aria-labelledby="register-title">
+    <div class="sheet">
+      <button type="button" class="dismiss" aria-label="閉じる" autofocus></button>
+      <h2 id="register-title">事前登録</h2>
+      <p>日本版の事前登録は準備中です。</p>
+    </div>
+  </dialog>
+</body>
+</html>

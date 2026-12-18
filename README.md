@@ -12,6 +12,33 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 
 发布后对无后缀路径执行 HTTPS GET，核对无重定向、HTTP 200、`Content-Type: application/json` 和预期 App ID。
 
+## 日本官网与パートナーカード
+
+在仓库根目录运行 `python3 preview_server.py --port 8769`，访问[日站](http://127.0.0.1:8769/jp/)或[五题测评](http://127.0.0.1:8769/jp/who-i-love/)。商品、其他区域和兑换仍按各自入口验证。日区邮箱演示使用默认回环模式，勿加 `--test`。
+
+- 首页导航和主视觉使用品牌方提供的透明字标 `images/lunakoru-moon.png`，测评导图与商品页仍使用原字标。首页三处「恋愛診断」打开[测评弹窗](http://127.0.0.1:8769/jp/#quiz)，答题、翻卡、编辑与导出在原页面完成。分享的问卷地址也可单独打开。空白创作保留在测评页，三种口吻示例移到功能区下方。
+- 「事前登録」直接打开[邮箱弹窗](http://127.0.0.1:8769/jp/#preregister)。填写 `name@example.com` 并勾选用途同意，点「認証コードを送る」。点「テストメール」自动填入六位码，点「認証して事前登録する」登记。码有效期 10 分钟，60 秒后可重发，错 5 次需重新发码。已验证地址再次验证显示「登録済みです」。成功后可进入测评，或回到之前的卡面。点「登録を解除」并确认可取消。
+- 默认预览（8769 或 8770）仅接受同源模拟请求，验证码返回模拟收件箱，记录仅在进程内存中，重启清空。使用示例邮箱即可。无真实发信、正式登记、发奖、硬件提醒或国内预约调用。真实测试另见下文。
+- 首屏礼盒打开[特典预览](http://127.0.0.1:8769/jp/#benefits)。仅回环地址展示国服三件套示例。其他主机显示日区特典未定，未载入样品图。正式开放前需确认日区内容、领取规则和商店链接。没有真实计数，网页不发奖。
+- 三张示例原图来自 iOS `82c7d542`。目录 `images/reservation/` 中的 `jp-title.png` 是通用成就称号底板 `achievement_reward_title_plate`，日文「月の約束」为暂译。`jp-necklace.png` 与 `jp-denim.png` 复用深色图标索引的项链样式 6 与 bottom_004，名称与日语资源一致。
+- `#pv` 沿用中文首页双清晰度 PV。`#modules` 的日文说明、12 个标签、27 段视频和封面与中文站按顺序对应，复用原版视频，片内界面与音轨保持原样。视频区进入视口后静音预览当前片段，支持点选、滑动和切换声音。原站视频更新时同步核对两份 `moduleData`。
+- 翻卡时按中文原版匹配 13 位人物，使用原立绘、日文介绍与台词。「カードを保存」导出人物图，不含 App 导入码或个人设定。选 A／C／A／A／B 可对照江叙。
+- 「自由に編集する」打开 `jp/who-i-love/model.js` 根据五题生成的可改写设定，姓名等由用户自填。原始答案、手改标记和当前进度只存在本标签页的会话草稿中。导出不上传。私人图不含二维码，邀请图只使用固定的日语问卷链接和答题短评。中文页继续独立运行。
+- 定向检查用 `node --test tests/jp-*.test.mjs tests/region-selector.test.mjs` 和 `python3 -B -m unittest discover -s tests -p 'test_preview_server.py'`。浏览器测试需要 Playwright 及其 Chromium、WebKit 运行时，用 `node --test tests/jp-creation.browser.cjs` 和 `node --test --test-name-pattern='Regional home and product' tests/redeem.browser.cjs`。两组浏览器测试都拦截请求，使用本地静态文件。
+- 公网发布另行确认。发布后核验 `/jp` 与 `/jp/`、日版问卷和二维码目标，以及 X 和 LINE 内置浏览器。核验前不投放邀请图。
+
+### 日区 App 邮件测试
+
+在仓库根目录运行 `python3 -B preview_server.py --jp-test --port 8771`，访问[测试预约弹窗](http://127.0.0.1:8771/jp/#preregister)。只允许本机回环访问。用自己的测试代号加 `@jp-mail.invalid`，例如 `sora@jp-mail.invalid`。代号可用 1 至 32 个半角英文字母、数字、连字符或下划线。此域名只投递到管理后台「测试收件箱」，不向外部邮箱发信。只有完成验证才会登记到测试环境。请勿在工单、日志或截图中附上邮箱、验证码或带令牌的链接。
+
+1. 用户主动同意接收本人验证、预约成功、商店预约开始和日版配信开始邮件。发码会带上 `consentVersion=jp-app-v1`。来源仅取 `utm_source=x` 或 `utm_source=line`，其他情况按测评入口 `quiz` 或一般页面 `jp_website` 记录。答卷和卡片不随邮件请求发送。
+2. 登录管理后台，从「测试收件箱」取六位码，10 分钟内回到网页手动填写。网页不显示验证码。验证通过后显示脱敏地址。确认信发送失败会单独提示，无需重新预约。如果外部邮箱提示暂不可用，请改用上述测试地址。
+3. 成功弹窗内点「登録を解除」并确认，或在同一台机器上打开测试邮件中的 `/jp/app-unsubscribe/#token=…`。网页先移除地址栏令牌，点「配信を停止する」才提交退订。此流程只针对日版 App，独立于硬件的 `/jp/unsubscribe/`。
+
+测试代理仅接受同源、带 `X-JP-App-Test: 1` 的 JSON POST，固定转发至已有 TEST 的 `/api/jp-preregistration/{send,verify,cancel,unsubscribe}`。不得与国内短信的 `--test` 或政策审阅模式混用。每次操作最多发起一次请求，无轮询或自动重试。邮件收发和后台查询需要对应测试 API、数据库及邮件服务已就绪。仓库自动化测试拦截接口，不实际发信。
+
+公网静态页保持准备中。查询参数和浏览器存储不能开启测试或正式邮件。正式接入需要先确认生产邮件服务、实际收件、退订和合规文案并取得发布授权，再对官网首页、独立问卷、App 退订页三份 HTML 的根元素统一标记 `data-jp-mail="release"`。只有 `https://www.lunakoru.com` 的显式发布版本会连接固定生产 API。
+
 ## 我爱的角色测评
 
 页面入口为 `/who-i-love/`。发布时将整个 `who-i-love/` 目录放入官网静态托管根目录。在本地运行 `python3 preview_server.py --port 8769` 后，访问 [测评预览](http://127.0.0.1:8769/who-i-love/)。
