@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Japanese five-question journey. model.js produces a private, editable draft.
-     Only the invitation poster includes a QR link to this questionnaire. -->
+     The Japanese result uses the original portraits. Invitation codes point only to this questionnaire. -->
 <html lang="ja">
 <head>
   <meta charset="utf-8">
@@ -28,9 +28,9 @@
   <link rel="stylesheet" href="../../who-i-love/style.css?v=20261120-fit">
   <link rel="stylesheet" href="style.css">
   <script defer src="model.js"></script>
-  <script defer src="app.js"></script>
   <script defer src="../../vendor/qrcode-generator.js"></script>
   <script defer src="poster.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body class="creation quiz" data-screen="question">
   <header class="quiz-header">
@@ -60,23 +60,62 @@
               </div>
             </section>
             <section class="q-result" id="result" hidden>
-              <h1 class="q-result-intro" tabindex="-1">あなたが心をひかれるのは…</h1>
+              <h1 class="q-result-intro" tabindex="-1">あなたが心をひかれる人</h1>
               <div class="q-flip-stage">
                 <div class="q-flipper">
                   <button id="flip" class="q-face q-analysis" type="button">
                     <span class="q-foil" aria-hidden="true"></span>
                     <span class="q-glare" aria-hidden="true"></span>
                     <span class="q-rim" aria-hidden="true"></span>
-                    <span class="q-analysis-kicker">回答から見えた好み</span>
+                    <span class="q-analysis-kicker">あなたの答えに隠れたときめき</span>
                     <strong class="q-analysis-title" id="summary"></strong>
                     <span class="q-evidence" id="evidence"></span>
-                    <span class="q-reading">5つの答えをもとに、設定の下書きができました。どの項目も自由に書き換えられます。</span>
-                    <span class="q-flip-cta">めくって、設定を見る</span>
+                    <span class="q-reading" id="reading"></span>
+                    <span class="q-flip-cta">めくって、彼に会う</span>
                   </button>
+                  <section id="person" class="q-face q-person" aria-labelledby="person-name" aria-hidden="true" inert>
+                    <div class="q-material-bed" aria-hidden="true">
+                      <div class="q-scene"></div>
+                      <div class="q-sparkles"></div>
+                      <span class="q-foil"></span><span class="q-glare"></span><span class="q-sweep"></span>
+                    </div>
+                    <div class="q-person-art">
+                      <img id="portrait" alt="" draggable="false">
+                      <span class="q-clothes-foil" aria-hidden="true"></span>
+                    </div>
+                    <div class="q-person-shade" aria-hidden="true"></div>
+                    <span class="q-rim" aria-hidden="true"></span><span class="q-sweep" aria-hidden="true"></span>
+                    <div class="q-person-caption">
+                      <p class="q-person-label">あなたの心に響く人</p>
+                      <h2 id="person-name"></h2>
+                      <p class="q-person-meta" id="person-meta"></p>
+                      <blockquote id="person-line"></blockquote>
+                      <button type="button" class="q-flip-back" id="analysis">診断を見直す</button>
+                    </div>
+                    <button type="button" class="q-portrait-retry" id="portrait-retry" hidden>画像を再読み込み</button>
+                  </section>
                 </div>
               </div>
-              <button class="minor" data-action="review">回答を見直す</button>
-              <a class="availability" href="../#preregister">事前登録は準備中です</a>
+              <div class="q-result-controls" id="portrait-actions" hidden>
+                <div class="q-save-wrap">
+                  <button type="button" class="q-save-card" id="portrait-save">カードを保存</button>
+                  <p class="q-save-guide">診断で出会った彼を<br>画像で残せます。</p>
+                </div>
+                <figure class="q-invite-qr">
+                  <figcaption>QRコードで診断</figcaption>
+                  <img id="quiz-qr" width="129" height="129" alt="日本語の診断ページを開くQRコード">
+                </figure>
+                <div class="q-share-panel">
+                  <div class="q-share-buttons">
+                    <button type="button" data-action="edit">自由に編集する</button>
+                    <button type="button" id="portrait-invite">友だちを誘う</button>
+                  </div>
+                </div>
+              </div>
+              <div class="result-links">
+                <button class="minor" data-action="review">回答を見直す</button>
+                <a href="../#preregister">事前登録は準備中です</a>
+              </div>
             </section>
             <div class="q-live" role="status" aria-live="polite"></div>
           </div>
@@ -99,6 +138,7 @@
         <h1 tabindex="-1"></h1>
         <dl></dl>
       </div>
+      <button type="button" class="minor" id="show-match" hidden>診断で出会った彼を見る</button>
       <div class="actions">
         <button class="action" data-action="edit">自由に編集する</button>
         <button class="secondary" id="save">自分用に画像で保存</button>
@@ -114,6 +154,7 @@
     </section>
     <section id="edit" hidden>
       <h1 tabindex="-1">私の設定</h1>
+      <button type="button" class="minor" id="return-match" hidden>診断カードに戻る</button>
       <p class="hint">どの項目も自由に書き換えられます。<br>空欄はカードに表示されません。</p>
       <form id="editor">
         <div id="core"></div>

@@ -1,6 +1,6 @@
 /**
  * Japanese partner-card flow for index.html. model.js keeps manual edits separate
- * from suggestions. poster.js sees private fields OR the public summary, never both.
+ * from suggestions. Only the private export receives user-edited fields.
  * No account, server upload, analytics or registration requests.
  */
 (() => {
@@ -17,6 +17,7 @@
     .filter(row => row.value.trim() !== '');
   const length = value => Array.from(value).length;
   let state = quiz.create();
+  let revealed = false;
   let screen = 'question', step = 0, choice = 0, list = false;
   const deck = byId('choices');
   const stage = document.querySelector('.q-screen');
@@ -36,7 +37,7 @@
 
   function persist() {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({state, screen, step, list}));
+      sessionStorage.setItem(storageKey, JSON.stringify({state, screen, step, list, revealed}));
     } catch {
       byId('memory').hidden = false;
       try { sessionStorage.removeItem(storageKey); } catch { /* Memory only. */ }
@@ -52,6 +53,11 @@
     byId('more').open = false;
     byId('summary').textContent = '';
     byId('evidence').textContent = '';
+    byId('reading').textContent = '';
+    portrait.removeAttribute('src');
+    portrait.alt = '';
+    result.querySelector('.q-clothes-foil').style.removeProperty('--portrait');
+    for (const id of ['person-name', 'person-meta', 'person-line']) byId(id).textContent = '';
     byId('choices').replaceChildren();
   }
 
@@ -82,12 +88,15 @@
         screen = 'edit';
       }
     }
-    show(screen, false);
+    // An older tab may have stopped at the text-only draft after flipping.
+    const oldResult = screen === 'profile' && complete() && saved?.revealed === undefined && !Object.keys(state.edited).length;
+    show(oldResult ? 'result' : screen, false, oldResult || saved?.revealed === true);
   }
 
-  function show(next, focus = true) {
+  function show(next, focus = true, reveal = false) {
     generation++; // Ignore a clipboard/export result arriving after a screen change.
     stopAnimation();
+    revealed = false;
     screen = next;
     document.body.dataset.screen = screen;
     byId('who-i-love').hidden = !['question', 'result'].includes(screen);
@@ -99,10 +108,8 @@
     screens.forEach(id => { byId(id).hidden = id !== screen; });
     byId('notice').textContent = '';
     if (screen === 'question') renderQuestion();
-    if (screen === 'result') {
-      byId('summary').textContent = quiz.summary(state).replace(/^あなたが心をひかれるのは、/, '');
-      byId('evidence').textContent = [2, 3].map(i => '「' + quiz.questions[i].options[state.answers[i]].text + '」').join(' ');
-    }
+    if (screen === 'result') renderResult(reveal);
+    byId('show-match').hidden = byId('return-match').hidden = !complete();
     if (screen === 'profile') renderProfile();
     if (screen === 'edit') renderEditor();
     persist();
@@ -246,7 +253,7 @@
     gesture = null;
     direction = 1;
     deck.classList.remove('q-picking', 'q-returning', 'q-settling', 'q-enter');
-    document.querySelector('.q-flip-stage').classList.remove('is-revealed');
+    flipStage.classList.remove('is-revealed');
   }
 
   function animate(className, delay, done, move) {
@@ -344,13 +351,193 @@
     else { step--; show('question'); }
   };
   byId('blank').onclick = () => restart(true);
-  byId('flip').onclick = () => {
-    if (busy) return;
-    if (reduce.matches) return show('profile');
-    busy = true;
-    document.querySelector('.q-flip-stage').classList.add('is-revealed');
-    timer = setTimeout(() => show('profile'), 400);
+  // The diagnosis has a front and a back. It never populates or overwrites the
+  // editable name, appearance, speech or any other user-owned draft fields.
+  const result = byId('result');
+  const flipStage = result.querySelector('.q-flip-stage');
+  const invitationUrl = window.JpPoster?.surveyUrl || document.querySelector('link[rel="canonical"]').href;
+  const portrait = byId('portrait');
+  const sparkles = result.querySelector('.q-sparkles');
+  for (let i = 0; i < 46; i++) {
+    const spark = element('span', '', 'q-spark');
+    spark.style.left = ((i * 67 + 11) % 100) + '%';
+    spark.style.top = ((i * 43 + 7) % 100) + '%';
+    spark.style.setProperty('--spark-a', .25 + i % 6 * .12);
+    sparkles.append(spark);
+  }
+  portrait.onload = () => { byId('portrait-retry').hidden = true; };
+  portrait.onerror = () => { byId('portrait-retry').hidden = !portrait.hasAttribute('src'); };
+  byId('portrait-retry').onclick = () => {
+    byId('portrait-retry').hidden = true;
+    portrait.src = quiz.match(state).image;
   };
+
+  function renderResult(reveal) {
+    const person = quiz.match(state);
+    flipStage.dataset.kind = person.kind;
+    flipStage.dataset.source = person.source;
+    byId('summary').textContent = person.analysisTitle;
+    byId('evidence').textContent = quiz.evidence(state).map(i =>
+      '「' + quiz.questions[i].options[state.answers[i]].text + '」').join(' ');
+    byId('reading').textContent = person.matchLove;
+    byId('person-name').textContent = person.name;
+    byId('person-meta').textContent = [person.archetype, person.job, person.age + '歳'].filter(Boolean).join(' · ');
+    byId('person-line').textContent = person.quoted ? '「' + person.line + '」' : person.line;
+    portrait.alt = person.name + 'のイラスト';
+    // Request only the selected WebP. The old questionnaire's QR assets stay unused.
+    if (portrait.getAttribute('src') !== person.image || !portrait.naturalWidth) {
+      byId('portrait-retry').hidden = true;
+      portrait.src = person.image;
+      result.querySelector('.q-clothes-foil').style.setProperty('--portrait', 'url("' + person.image + '")');
+    }
+    displayFace(reveal);
+  }
+
+  function displayFace(reveal, focus = false) {
+    revealed = reveal;
+    const front = byId('flip'), back = byId('person');
+    flipStage.classList.toggle('is-revealed', reveal);
+    result.classList.toggle('show-share', reveal);
+    byId('portrait-actions').hidden = !reveal;
+    if (reveal && !byId('quiz-qr').hasAttribute('src')) {
+      const figure = result.querySelector('.q-invite-qr');
+      try {
+        const qr = window.qrcode(0, 'Q');
+        qr.addData(invitationUrl);
+        qr.make();
+        byId('quiz-qr').src = qr.createDataURL(6, 24);
+        figure.hidden = false;
+      } catch {
+        // The offline result and editing are still available without a QR renderer.
+        figure.hidden = true;
+      }
+    }
+    front.inert = reveal;
+    back.inert = !reveal;
+    if (focus) (reveal ? byId('analysis') : front).focus({preventScroll:true});
+    front.setAttribute('aria-hidden', String(reveal));
+    back.setAttribute('aria-hidden', String(!reveal));
+    document.querySelector('.q-live').textContent = reveal ? byId('person-name').textContent : byId('summary').textContent;
+    if (focus) persist();
+  }
+  byId('flip').onclick = () => displayFace(true, true);
+  byId('analysis').onclick = () => displayFace(false, true);
+  byId('show-match').onclick = byId('return-match').onclick = () => show('result', true, true);
+
+  // Keep the same parallax, foil lighting and drag thresholds as the Chinese card.
+  function bindHolo(stage) {
+    let raf = 0, down = null, blockUntil = 0;
+    const current = {x:0, y:0};
+    let target = {x:0, y:0};
+    const clamp=v=>Math.max(-1,Math.min(1,v));
+    const apply = () => {
+      const spring=down ? 1 : .16;
+      current.x+=(target.x-current.x)*spring;current.y+=(target.y-current.y)*spring;
+      const x=current.x,y=current.y,power=Math.min(1,Math.hypot(x,y));
+      const vars = {
+        '--tilt-x': `${y*19+2}deg`, '--tilt-y': `${-x*26-3}deg`,
+        '--art-x': `${x*17}px`, '--art-y': `${y*11}px`,
+        '--bg-x': `${-x*13}px`, '--bg-y': `${-y*9}px`,
+        '--text-x': `${x*1.8}px`, '--text-y': `${y*1.2}px`,
+        '--shadow-x': `${-x*12}px`, '--shadow-y': `${18-y*8}px`,
+        '--mx': `${50+x*45}%`, '--my': `${32+y*35}%`,
+        '--foil-x': `${50-x*37+y*10}%`, '--foil-y': `${50+y*37-x*10}%`,
+        '--foil-angle': `${115+x*25-y*18}deg`,
+        '--foil-strength': String(.56+power*.4), '--cloth-strength': String(.12+power*.2)
+      };
+      for (const [key, value] of Object.entries(vars)) stage.style.setProperty(key, value);
+      raf = Math.abs(target.x-x) + Math.abs(target.y-y) > .002 ? requestAnimationFrame(apply) : 0;
+    };
+    const schedule = () => {if (!raf&&!document.hidden&&!reduce.matches)raf=requestAnimationFrame(apply);};
+    const reset = () => {target={x:0,y:0};schedule();};
+    const isCardControl=event=>event.target.closest('.q-flip-back, .q-portrait-retry');
+    function holdTilt() {
+      cancelAnimationFrame(raf);
+      raf=0;
+    }
+    // Both input paths share the same drag threshold and click suppression.
+    function followContact(x,y) {
+      const r=down.bounds;
+      target={x:clamp(((x-r.left)/r.width-.5)*2.2),y:clamp(((y-r.top)/r.height-.5)*2.2)};
+      schedule();
+    }
+    function begin(x,y,id) {
+      if (down || reduce.matches) return;
+      down={x,y,id,moved:false,bounds:stage.getBoundingClientRect()};
+      followContact(x,y);
+    }
+    function move(x,y,id,touch) {
+      if (!down || id!==down.id) return false;
+      const dx=x-down.x,dy=y-down.y;
+      if (!down.moved) {
+        if (Math.max(Math.abs(dx),Math.abs(dy))<6) return false;
+        if (touch && Math.abs(dy)>Math.abs(dx)) {down=null;reset();return false;}
+        down.moved=true;
+      }
+      followContact(x,y);
+      blockUntil=Date.now()+450;return true;
+    }
+    function end(id) {
+      if (!down || down.id!==id) return;
+      if (down.moved)blockUntil=Date.now()+450;
+      down=null;reset();
+    }
+    stage.addEventListener('touchstart',e => {
+      if (e.touches.length!==1) {if (down)end(down.id);return;}
+      if (isCardControl(e)) {holdTilt();return;}
+      const t=e.touches[0];begin(t.clientX,t.clientY,t.identifier);
+    },{passive:true});
+    stage.addEventListener('touchmove',e => {
+      if (e.touches.length!==1) return;
+      const t=e.touches[0];
+      if (move(t.clientX,t.clientY,t.identifier,true) && e.cancelable)e.preventDefault();
+    },{passive:false});
+    const finishTouch = e => {for(let i=0;i<e.changedTouches.length;i++)end(e.changedTouches[i].identifier);};
+    stage.addEventListener('touchend',finishTouch);
+    stage.addEventListener('touchcancel',finishTouch);
+    stage.addEventListener('pointerdown',e => {
+      if (e.pointerType==='touch' || e.button!==0) return;
+      if (isCardControl(e)) {holdTilt();return;}
+      begin(e.clientX,e.clientY,e.pointerId);
+    });
+    stage.addEventListener('pointermove',e => {
+      if (e.pointerType==='touch' || reduce.matches) return;
+      if (down) {
+        if (move(e.clientX,e.clientY,e.pointerId,false) && stage.setPointerCapture)stage.setPointerCapture(e.pointerId);
+      } else {
+        if (isCardControl(e)) {holdTilt();return;}
+        const r=stage.getBoundingClientRect();
+        target={x:clamp((e.clientX-r.left)/r.width*2-1),y:clamp((e.clientY-r.top)/r.height*2-1)};schedule();
+      }
+    });
+    const finishPointer = e => {if (e.pointerType!=='touch')end(e.pointerId);};
+    stage.addEventListener('pointerup',finishPointer);
+    stage.addEventListener('pointercancel',finishPointer);
+    stage.addEventListener('lostpointercapture',finishPointer);
+    stage.addEventListener('pointerleave',() => {if (!down)reset();});
+    stage.addEventListener('click', event => {
+      if (Date.now() < blockUntil && !isCardControl(event)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
+    stage.addEventListener('keydown', event => {
+      if (reduce.matches) return;
+      const keys = {ArrowLeft:[-.35,0], ArrowRight:[.35,0], ArrowUp:[0,-.35], ArrowDown:[0,.35]};
+      if (keys[event.key]) {
+        event.preventDefault();
+        const [x, y] = keys[event.key];
+        target = {x:clamp(target.x+x), y:clamp(target.y+y)};
+        schedule();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        reset();
+      }
+    });
+    stage.addEventListener('dragstart',e=>e.preventDefault());
+  }
+  bindHolo(flipStage);
+
   document.querySelectorAll('[data-action="edit"]').forEach(button => {
     button.onclick = () => show('edit');
   });
@@ -489,7 +676,7 @@
     }
   }
   byId('copy').onclick = () => copy(rows().map(row => row.label + '\n' + row.value).join('\n\n'), byId('notice'));
-  byId('copy-link').onclick = () => copy('https://www.lunakoru.com/jp/who-i-love/', byId('export-status'));
+  byId('copy-link').onclick = () => copy(invitationUrl, byId('export-status'));
   byId('share-image').onclick = async () => {
     if (!shareData) return;
     try { await navigator.share(shareData); }
@@ -498,18 +685,22 @@
     }
   };
 
-  async function exportCard(publicCard) {
+  async function exportCard(kind) {
+    const publicCard = kind === 'invitation';
+    const matched = kind === 'portrait';
     discardImages();
     const id = generation;
-    byId('output-title').textContent = publicCard ? '招待用のカード' : '自分用のカード';
+    byId('output-title').textContent = publicCard ? '招待用のカード' : matched ? '診断カード' : '自分用のカード';
     byId('warning').textContent = publicCard
       ? '名前や手書きの設定は含まれません。シェアする前に内容をご確認ください。'
+      : matched ? '診断で出会った彼のカードです。ご自身で編集した設定は含まれません。'
       : 'すべての設定が入っています。自分用に保存してください。';
     byId('export-status').textContent = '画像を準備しています…';
     output.showModal();
     output.scrollTop = 0;
     try {
       const canvases = publicCard ? [await window.JpPoster.invitation(quiz.summary(state))]
+        : matched ? [await window.JpPoster.portrait(quiz.match(state))]
         : await window.JpPoster.privateCards(rows());
       if (id !== generation) return;
       for (const [index, canvas] of canvases.entries()) {
@@ -521,11 +712,11 @@
         urls.push(url);
         const image = new Image();
         image.src = url;
-        image.alt = publicCard ? '招待用画像のプレビュー' : '自分用画像のプレビュー ' + (index + 1);
+        image.alt = publicCard ? '招待用画像のプレビュー' : matched ? '診断カードのプレビュー' : '自分用画像のプレビュー ' + (index + 1);
         const count = canvases.length > 1 ? '（' + (index + 1) + ' / ' + canvases.length + '）' : '';
         const save = element('a', '画像を保存' + count, 'action');
         save.href = url;
-        save.download = publicCard ? 'LunaKoru-invitation.png' : 'LunaKoru-private-' + (index + 1) + '.png';
+        save.download = publicCard ? 'LunaKoru-invitation.png' : matched ? 'LunaKoru-portrait.png' : 'LunaKoru-private-' + (index + 1) + '.png';
         byId('images').append(image, save);
         if (publicCard && navigator.share && navigator.canShare) {
           const data = {files: [new File([blob], save.download, {type: blob.type})]};
@@ -542,12 +733,14 @@
       byId('share-image').hidden = true;
       byId('images').replaceChildren();
       byId('export-status').textContent = publicCard ? '画像を作成できませんでした。招待リンクをご利用ください。'
+        : matched ? '画像を作成できませんでした。接続を確認して、もう一度お試しください。'
         : error instanceof RangeError ? '改行を減らすか、閉じて「設定をコピー」をお試しください。'
         : '画像を作成できませんでした。閉じて「設定をコピー」をお試しください。';
     }
   }
-  byId('save').onclick = () => exportCard(false);
-  byId('invite').onclick = () => exportCard(true);
+  byId('save').onclick = () => exportCard('private');
+  byId('invite').onclick = byId('portrait-invite').onclick = () => exportCard('invitation');
+  byId('portrait-save').onclick = () => exportCard('portrait');
   window.addEventListener('pageshow', event => {
     // History may restore a stale page after another visit cleared its draft.
     if (!event.persisted || !byId('memory').hidden) return;

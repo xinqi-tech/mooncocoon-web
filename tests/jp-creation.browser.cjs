@@ -21,7 +21,7 @@ async function fixture(t, browser, width, touch = false) {
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
     if (url.origin !== origin || request.method() !== 'GET' ||
-        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/)|region\.js|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
+        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|region\.js|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
         !['', '?utm_source=sample', '?v=20261120-fit'].includes(url.search)) {
       errors.push('Unexpected request');
       return route.abort();
@@ -89,15 +89,38 @@ for (const engine of [chromium, webkit]) {
       await page.click('#mode');
       assert.equal(await page.locator('#choices.list button').count(), 4);
       for (const i of [1,2,0,3,1]) await page.locator('#choices button').nth(i).click();
-      assert.match(await page.innerText('#summary'), /覚えている人/);
+      assert.equal(await page.innerText('#summary'), '揺るぎない特別扱い');
+      assert.equal(await page.isVisible('#portrait-actions'), false);
       await page.click('#flip');
-      assert.equal(await page.locator('#profile dd').count(), 5);
-      await page.click('[data-action=edit]');
+      await page.waitForFunction(() => document.getElementById('portrait').naturalWidth > 0);
+      assert.equal(await page.innerText('#person-name'), '裴凛');
+      assert.match(await page.innerText('#person-meta'), /古時計の修復士.*30歳/);
+      assert.equal(await page.getAttribute('#person','aria-hidden'), 'false');
+      assert.match(await page.getAttribute('#quiz-qr','src'), /^data:image/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.click('#analysis');
+      assert.equal(await page.getAttribute('#person','aria-hidden'), 'true');
+      await page.click('#flip');
+      await page.reload();
+      await page.waitForSelector('#portrait-actions');
+      assert.equal(await page.innerText('#person-name'), '裴凛');
+      await page.click('#portrait-save');
+      await page.waitForFunction(() => document.querySelector('#images img')?.naturalWidth === 1080);
+      assert.equal(await page.getAttribute('#images a','download'), 'LunaKoru-portrait.png');
+      assert.equal(await page.locator('#images img').evaluate(img => img.naturalHeight), 1920);
+      await page.click('#close');
+      await page.click('#portrait-actions [data-action=edit]');
+      assert.equal(await page.inputValue('#field-name'), '');
       const secret = '自分だけのメモ <b>夜</b> 🌸';
       await page.fill('#field-name', 'あかり');
       await page.fill('#field-comfort', secret);
       await page.reload();
       await page.waitForSelector('#field-comfort');
+      assert.equal(await page.inputValue('#field-comfort'), secret);
+      await page.click('#return-match');
+      assert.equal(await page.innerText('#person-name'), '裴凛');
+      assert.ok(!(await page.innerText('#result')).includes(secret));
+      await page.click('#portrait-actions [data-action=edit]');
       assert.equal(await page.inputValue('#field-comfort'), secret);
       await page.click('#edit [data-action=review]');
       await page.locator('#jump button').nth(2).click();
@@ -141,6 +164,43 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
+  test(engine.name() + ' old results reveal the original portrait and retain custom profiles', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 320, true);
+      await page.goto(quiz);
+      await page.waitForSelector('#choices button');
+      // Reproduce the previous text-only result from this visitor's five answers.
+      await page.evaluate(() => {
+        const state = JpQuiz.create();
+        [0,2,0,0,1].forEach((value, i) => JpQuiz.answer(state, i, value));
+        sessionStorage.setItem('lunakoru.jp.partner.v1', JSON.stringify({state, screen:'profile', step:4}));
+      });
+      await page.reload();
+      await page.waitForSelector('#portrait-actions');
+      assert.equal(await page.innerText('#person-name'), '江叙');
+      assert.match(await page.getAttribute('#portrait','src'), /73e55f8fdacd4b85\.webp$/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.tap('#portrait-invite');
+      await page.waitForSelector('#images img');
+      assert.equal(await page.getAttribute('#images a','download'), 'LunaKoru-invitation.png');
+      await page.tap('#close');
+      await page.evaluate(() => {
+        const key = 'lunakoru.jp.partner.v1';
+        const {state} = JSON.parse(sessionStorage.getItem(key));
+        JpQuiz.edit(state, 'name', 'あおい');
+        sessionStorage.setItem(key, JSON.stringify({state, screen:'profile', step:4}));
+      });
+      await page.reload();
+      await page.waitForSelector('#profile');
+      assert.equal(await page.innerText('#profile h1'), 'あおい');
+      await page.tap('#show-match');
+      assert.equal(await page.innerText('#person-name'), '江叙');
+      await page.tap('#portrait-actions [data-action=edit]');
+      assert.equal(await page.inputValue('#field-name'), 'あおい');
+    } finally { await browser.close(); }
+  });
+
   test(engine.name() + ' blank draft, limits and privacy-safe failure states', async t => {
     const browser = await engine.launch();
     try {
@@ -153,6 +213,7 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#editor');
       assert.equal(await page.locator('#editor input, #editor textarea').count(), 11);
       assert.ok(await page.isVisible('#memory'));
+      assert.equal(await page.isVisible('#return-match'), false);
       await page.click('.sticky button');
       assert.ok((await page.innerText('#error')).length > 0);
       await page.fill('#field-name','星'.repeat(21));
@@ -163,7 +224,7 @@ for (const engine of [chromium, webkit]) {
       await page.click('#save');
       await page.waitForFunction(() => document.querySelector('#export-status').textContent.includes('設定をコピー'));
       await page.click('#close');
-      await page.click('[data-action=edit]');
+      await page.click('#profile [data-action=edit]');
       assert.equal(await page.inputValue('#field-name'),'🌙'.repeat(20));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     } finally { await browser.close(); }

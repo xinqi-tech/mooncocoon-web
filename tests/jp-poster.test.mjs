@@ -2,21 +2,27 @@
  * @fileoverview 日区海报的无浏览器排版和隐私回归。
  * AI Context
  * - 用模拟画布记录 jp/who-i-love/poster.js 的绘制指令。
+ * - 使用 model.js 的实际人物表检查日文资料和原版立绘，不读取编辑器私稿。
  * - 公共码与 vendor/qrcode-generator.js 编码的固定问卷地址逐格比对。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import quiz from '../jp/who-i-love/model.js';
 import qrcode from '../vendor/qrcode-generator.js';
 
 const source = readFileSync(new URL('../jp/who-i-love/poster.js', import.meta.url), 'utf8');
 const segments = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 
 function recordingCanvas() {
-  const canvas = { texts: [], rects: [] };
+  const canvas = { texts: [], rects: [], images: [] };
   const ctx = {
     canvas,
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    beginPath() {}, ellipse() {}, arc() {}, stroke() {}, fill() {},
+    drawImage(image, ...size) { canvas.images.push([image.src, ...size]); },
     strokeRect() {},
     fillRect(...rect) { canvas.rects.push(rect); },
     fillText(value, x, y) { canvas.texts.push({ value, x, y }); },
@@ -33,6 +39,54 @@ function fixture() {
   runInNewContext(source, { window, document, location: { origin: 'null' }, URL });
   return window.JpPoster;
 }
+
+function portraitFixture(available = true) {
+  const origin = 'https://example.test';
+  const document = { baseURI: origin + '/jp/who-i-love/', createElement: recordingCanvas };
+  const window = { JpQuiz: quiz };
+  class Image {
+    naturalWidth = 1080;
+    naturalHeight = 1919;
+    width = 320;
+    height = 568;
+    set src(value) {
+      this.url = value;
+      if (available) this.onload();
+      else this.onerror();
+    }
+    get src() { return this.url; }
+  }
+  runInNewContext(source, { window, document, location: { origin }, Image, URL, setTimeout, clearTimeout });
+  return window.JpPoster;
+}
+
+test('all Japanese result cards use the original portrait at natural size without private fields or import codes', async () => {
+  const poster = portraitFixture();
+  for (const person of Object.values(quiz.people)) {
+    const canvas = await poster.portrait({ ...person, name: '私の名前', line: '秘密の台詞', qrImage: 'private.png' });
+    assert.deepEqual([canvas.width, canvas.height], [1080, 1920]);
+    const url = new URL(person.image, 'https://example.test/jp/who-i-love/');
+    assert.deepEqual(canvas.images, [[url.href, 0, 28, 1080, 1919]]);
+    assert.ok(canvas.rects.every(([, , w, h]) => w !== h));
+    const text = canvas.texts.map(t => t.value).join('');
+    for (const detail of ['あなたの心に響く人', person.name, person.archetype, person.job, person.age + '歳',
+      person.quoted ? '「' + person.line + '」' : person.line, 'LunaKoru', person.analysisTitle]) {
+      assert.ok(text.includes(detail), detail);
+    }
+    assert.doesNotMatch(text, /秘密の台詞|私の名前|月光茧|导入|QR/);
+    assert.ok(canvas.texts.every(({ y }) => y < 1470 || y > 1524));
+  }
+});
+
+test('a missing or untrusted illustration fails instead of exporting a blank or unrelated card', async () => {
+  const person = Object.values(quiz.people)[0];
+  const poster = portraitFixture();
+  await assert.rejects(poster.portrait(null), /見つかりません/);
+  for (const image of ['https://example.org/p.webp', '../../who-i-love/assets/../private.webp', 'code.png']) {
+    await assert.rejects(poster.portrait({ ...person, image }), /見つかりません/);
+  }
+  await assert.rejects(portraitFixture(false).portrait(person), /読み込めません/);
+});
 
 test('private notes preserve graphemes, punctuation, newlines and long fields across pages', async () => {
   const poster = fixture();

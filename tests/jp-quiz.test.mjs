@@ -1,9 +1,11 @@
 /**
  * @fileoverview 日站 jp/who-i-love/model.js 的离线回归测试。
- * 五个答案分别生成五条草稿，只有问卷原始选择参与正面短评。
+ * 五个答案分别生成五条草稿，翻卡人物对照中文原版，手改设定不参与匹配。
  */
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import quiz from "../jp/who-i-love/model.js";
 
 const keys = ["personality", "speech", "comfort", "love", "routine"];
@@ -13,6 +15,45 @@ function complete(answers = [1, 2, 0, 3, 1]) {
   answers.forEach((choice, index) => quiz.answer(state, index, choice));
   return state;
 }
+
+test("全1,024通りで中国語版と同じ13人のイラストと人物に一致する", () => {
+  // Execute the original love scorer directly, without its DOM, rendering or share handlers.
+  const source = readFileSync(new URL("../who-i-love/app.js", import.meta.url), "utf8");
+  const questions = source.slice(source.indexOf("const questions="), source.indexOf("const deck="));
+  const scoring = source.slice(source.indexOf("const people="), source.indexOf("function loadCardImage"));
+  const original = runInNewContext(`${questions}\n${scoring}
+    const state = {};
+    ({ people, quizId, match(answers) { state.answers = answers; return matchResult(); } })`);
+  assert.equal(original.quizId, "love");
+  assert.equal(Object.keys(original.people).length, 13);
+  assert.deepEqual(Object.keys(quiz.people).sort(), Object.keys(original.people).sort());
+  for (const person of Object.values(original.people)) {
+    const jp = quiz.people[person.id];
+    for (const key of ["id", "kind", "source", "age", "quoted"]) assert.equal(jp[key], person[key]);
+    assert.deepEqual(jp.love, [...person.love]);
+    const image = new URL(jp.image, new URL("../jp/who-i-love/", import.meta.url));
+    assert.equal(image.href, new URL(person.image, new URL("../who-i-love/", import.meta.url)).href);
+    assert.ok(statSync(image).size > 0);
+  }
+  assert.equal(quiz.match(quiz.create()), null);
+  assert.equal(quiz.match(complete([0, 1, 2, 3])), null);
+  const matched = new Set();
+  for (let n = 0; n < 1024; n++) {
+    const answers = keys.map((_, i) => Math.floor(n / 4 ** i) % 4);
+    const {person, contributions} = original.match(answers);
+    const expected = person.id;
+    const evidence = [...contributions.keys()].sort((a, b) => contributions[b] - contributions[a] || a - b)
+      .slice(0, 2).sort((a, b) => a - b);
+    const state = complete(answers);
+    assert.equal(quiz.match(state).id, expected, answers.join(","));
+    assert.deepEqual(quiz.evidence(state), evidence, answers.join(","));
+    quiz.edit(state, "name", "私だけの名前");
+    quiz.edit(state, "personality", "");
+    assert.equal(quiz.match(state).id, expected);
+    matched.add(expected);
+  }
+  assert.equal(matched.size, 13);
+});
 
 test("全1,024通りで回答ごとに一項目だけを生成し、好みの要約は16通り", () => {
   assert.equal(quiz.questions.length, 5);

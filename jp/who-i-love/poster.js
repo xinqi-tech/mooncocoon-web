@@ -1,6 +1,7 @@
 /**
  * @fileoverview 日站测评的本地卡图。调用方负责展示、保存与分享确认。
  * AI Context
+ * - 人物图沿用 who-i-love/app.js 的构图，只从 model.js 的日文测评人物读取，不带导入码。
  * - 私人图接收编辑后的非空字段，分页保留原稿，不画二维码。
  * - 邀请图仅接收 model.js 的公开短评或空串。vendor/qrcode-generator.js
  *   只编码固定日语问卷地址，图片和画布均不上传。
@@ -18,7 +19,7 @@
     ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
 
   // Decorations are optional. Never taint the canvas or block saving on slow image loads.
-  function artwork(path) {
+  function artwork(path, timeout = 4500) {
     const url = new URL(path, base);
     if (url.origin !== location.origin || url.protocol === 'file:') return null;
     return new Promise(resolve => {
@@ -28,7 +29,7 @@
         image.onload = image.onerror = null;
         resolve(value);
       };
-      const timer = setTimeout(() => finish(null), 4500);
+      const timer = setTimeout(() => finish(null), timeout);
       image.crossOrigin = 'anonymous';
       image.onload = () => finish(image);
       image.onerror = () => finish(null);
@@ -47,12 +48,17 @@
     ctx.fillText(value, x, y);
   }
 
-  function page([sky, logo]) {
+  function surface() {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('画像を作成できませんでした。');
+    return ctx;
+  }
+
+  function page([sky, logo]) {
+    const ctx = surface();
     ctx.textBaseline = 'middle';
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -106,6 +112,69 @@
       lines.push(line);
     }
     return lines;
+  }
+
+  // Match the original portrait's foil, stars, navy details and pearl footer.
+  // Only the 13 illustrations in the quiz catalogue can be used here.
+  async function portrait(person) {
+    const profile = window.JpQuiz?.people?.[person?.id];
+    if (!profile || profile.image !== person.image ||
+        !/^\.\.\/\.\.\/who-i-love\/assets\/[a-f0-9]{16}\.webp$/.test(profile.image)) {
+      throw new Error('人物カードが見つかりませんでした。');
+    }
+    const image = await artwork(profile.image, 15000);
+    if (!image?.naturalWidth || !image.naturalHeight) throw new Error('イラストを読み込めませんでした。');
+    const ctx = surface();
+    const layer = (gradient, stops, y, height) => {
+      for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, y, WIDTH, height);
+    };
+    layer(ctx.createLinearGradient(0, 100, WIDTH, 950), [
+      [0, '#7e83cc'], [.23, '#ad94bc'], [.48, '#a5c9c5'], [.73, '#548eb7'], [1, '#7976b4']
+    ], 0, 1580);
+    layer(ctx.createRadialGradient(530, 340, 30, 530, 490, 660), [
+      [0, 'rgba(246,241,231,.42)'], [.6, 'rgba(210,239,245,.10)'], [1, 'rgba(201,220,242,0)']
+    ], 0, 1424);
+    ctx.strokeStyle = 'rgba(230,247,255,.25)';
+    ctx.beginPath();
+    ctx.ellipse(540, 600, 430, 520, -.3, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = i % 7 ? 'rgba(236,248,255,.44)' : '#fff';
+      ctx.beginPath();
+      ctx.arc(46 + (i * 173) % 990, 70 + (i * 137) % 1300, i % 7 ? 1.8 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 28, WIDTH, image.naturalHeight * WIDTH / image.naturalWidth);
+    layer(ctx.createLinearGradient(0, 830, 0, 1570), [
+      [0, 'rgba(23,43,73,0)'], [.45, 'rgba(23,43,73,.81)'], [.73, 'rgba(23,43,73,.96)'], [1, '#172b49']
+    ], 830, 750);
+
+    ctx.textBaseline = 'top';
+    label(ctx, 'あなたの心に響く人', 76, 1110, '28px ' + SANS, '#d3e5f6', 'left');
+    label(ctx, profile.name, 72, 1165, '86px ' + SERIF, '#f7f7ff', 'left');
+    const details = [profile.archetype, profile.job, profile.age + '歳'].filter(Boolean).join(' · ');
+    label(ctx, details, 76, 1270, '29px ' + SANS, '#c8d8ec', 'left');
+    const quote = profile.quoted ? '「' + profile.line + '」' : profile.line;
+    ctx.font = '38px ' + SERIF;
+    wrap(ctx, quote, 916).forEach((line, i) => {
+      label(ctx, line, 76, 1337 + i * 60, ctx.font, '#f1f3ff', 'left');
+    });
+
+    layer(ctx.createLinearGradient(24, 1530, 1056, HEIGHT), [
+      [0, '#dbe4f0'], [.45, '#f4f6fb'], [1, '#deebef']
+    ], 1524, HEIGHT - 1524);
+    layer(ctx.createLinearGradient(70, 0, 1010, 0), [
+      [0, '#c0b9dd'], [.5, '#fffdf3'], [1, '#a9dce2']
+    ], 1524, 2);
+    label(ctx, 'LunaKoru', 76, 1604, 'italic 55px Georgia, serif', '#344e73', 'left');
+    label(ctx, profile.analysisTitle, 76, 1694, '40px ' + SERIF, '#455b7b', 'left');
+    ctx.fillStyle = '#6b7d98';
+    ctx.fillRect(76, 1767, 52, 1);
+    label(ctx, '5つの質問から見えた、あなたの恋の好み。', 76, 1800, '29px ' + SANS, '#455b7b', 'left');
+    return ctx.canvas;
   }
 
   const BODY = '40px ' + SANS;
@@ -203,5 +272,5 @@
     return ctx.canvas;
   }
 
-  window.JpPoster = Object.freeze({ privateCards, invitation });
+  window.JpPoster = Object.freeze({ surveyUrl: SURVEY, portrait, privateCards, invitation });
 })();
