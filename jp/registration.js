@@ -35,7 +35,8 @@
   const simulated = local && !mode;
   const test = local && mode === 'test';
   const release = location.origin === 'https://www.lunakoru.com' && mode === 'release';
-  const testNote = 'テスト環境です。入力したアドレスに実際にメールを送信します。';
+  const testNote = 'テスト用のアドレスは「名前@jp-mail.invalid」。名前には半角英数字と「-」「_」が使えます（1〜32文字）。';
+  const inboxNote = '管理画面の「测试收件箱」で認証コードを確認し、10分以内に入力してください。';
   if (document.getElementById('app-unsubscribe')) {
     setupUnsubscribe();
     return;
@@ -218,6 +219,7 @@
     ].join(''));
     const get = selector => sheet.querySelector(selector);
     const email = get('.email-field');
+    if (test) email.placeholder = 'sora@jp-mail.invalid';
     const agreed = get('.mail-agree');
     const code = get('.code-field');
     const retry = get('.resend-code');
@@ -232,7 +234,9 @@
       invalid_code:'認証コードが違います。最新のコードをご確認ください。',
       expired:'有効期限が切れました。コードを再送してください。',
       locked:'入力回数の上限に達しました。コードを再送してください。',
-      mail_unavailable:'現在メールを送信できません。時間をおいて、もう一度お試しください。',
+      mail_unavailable:test
+        ? '現在、外部のメールアドレスには送信できません。sora@jp-mail.invalid のようなテスト用アドレスをお使いください。'
+        : '現在メールを送信できません。時間をおいて、もう一度お試しください。',
       delivery_failed:'認証メールを送信できませんでした。メールアドレスをご確認ください。',
       temporarily_unavailable:'一時的にご利用いただけません。時間をおいて、もう一度お試しください。',
       invalid_request:'ページを再読み込みして、もう一度お試しください。',
@@ -272,7 +276,10 @@
       for (const name of Object.keys(screens)) get('.mail-' + name).hidden = name !== next;
       title.textContent = next === 'complete' && receipt.status === 'already_registered' ? '登録済みです' : screens[next];
       title.setAttribute('aria-live', 'polite');
-      if (test) get('.mail-test-note').textContent = next === 'start' ? testNote : 'テスト環境です。';
+      if (test) {
+        const useInbox = next === 'verify' && /@jp-mail\.invalid$/i.test(email.value);
+        get('.mail-test-note').textContent = next === 'start' ? testNote : useInbox ? inboxNote : 'テスト環境です。';
+      }
       if (gifts) gifts.hidden = !['start','complete'].includes(next);
       dialog.scrollTop = 0;
       refresh();

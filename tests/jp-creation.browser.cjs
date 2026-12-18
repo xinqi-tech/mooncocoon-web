@@ -63,7 +63,7 @@ for (const engine of [chromium, webkit]) {
     try {
       const page = await fixture(t, browser, 390, false, local, 'test');
       const sent = [];
-      const email = 'app@example.test', manageToken = 'b'.repeat(64);
+      const email = 'app_1-A@jp-mail.invalid', manageToken = 'b'.repeat(64);
       let failure = true, confirmationSent = false;
       await page.route(local + '/api/jp-preregistration/*', async route => {
         const req = route.request();
@@ -74,7 +74,7 @@ for (const engine of [chromium, webkit]) {
           return route.fulfill({json:{challengeId:'challenge', expiresIn:600, retryAfter:60}});
         }
         if (action === 'verify') return route.fulfill({
-          json:{status:'registered', maskedEmail:'a***@example.test', manageToken, confirmationSent}
+          json:{status:'registered', maskedEmail:'a***@jp-mail.invalid', manageToken, confirmationSent}
         });
         if (action === 'cancel') return route.fulfill({json:{status:'cancelled'}});
         return route.abort();
@@ -83,18 +83,22 @@ for (const engine of [chromium, webkit]) {
           ['/jp/?utm_source=sample','jp_website'], ['/jp/?utm_source=X','x']]) {
         await page.goto(local + path + '#preregister');
         await page.waitForSelector('#preregister[open] .mail-test-note');
+        assert.match(await page.innerText('.mail-test-note'), /@jp-mail\.invalid.*半角英数字.*「-」「_」.*1〜32文字/);
+        assert.equal(await page.getAttribute('.email-field','placeholder'), 'sora@jp-mail.invalid');
         assert.equal(await page.locator('.preview-code, .mail-preview-note').count(), 0);
         assert.match(await page.innerText('.mail-consent'), /本人確認.*登録完了.*ストア.*配信開始/);
-        await page.fill('.email-field', email);
+        await page.fill('.email-field', failure ? 'external@example.test' : email);
         await page.check('.mail-agree');
         await page.click('.request-code');
         if (failure) {
           await page.waitForSelector('.mail-error');
-          assert.match(await page.innerText('.mail-error'), /メールを送信できません/);
+          assert.match(await page.innerText('.mail-error'), /送信できません.*@jp-mail\.invalid/);
           failure = false;
+          await page.fill('.email-field', email);
           await page.click('.request-code');
         }
         await page.waitForSelector('.code-field');
+        assert.match(await page.innerText('.mail-test-note'), /管理画面.*测试收件箱.*10分以内/);
         assert.deepEqual(sent.at(-1), ['POST','1','send',{email, consent:true, consentVersion:'jp-app-v1', source}]);
         assert.equal(await page.inputValue('.code-field'), '');
         await page.fill('.code-field','712345');
@@ -102,7 +106,7 @@ for (const engine of [chromium, webkit]) {
         await page.waitForSelector('.mail-confirmation');
         assert.deepEqual(sent.at(-1), ['POST','1','verify',{challengeId:'challenge', code:'712345'}]);
         assert.match(await page.innerText('.mail-confirmation'), confirmationSent ? /送信しました/ : /再登録は不要/);
-        assert.ok(await page.evaluate(() => !/app@example|712345|b{64}/.test(
+        assert.ok(await page.evaluate(() => !/app_1-A@|712345|b{64}/.test(
           location.href + document.body.innerText + JSON.stringify([sessionStorage, localStorage]))));
         await page.click('.stop-mail');
         await page.click('.confirm-stop');
@@ -171,6 +175,7 @@ for (const engine of [chromium, webkit]) {
       await page.goto(origin + '/jp/?utm_source=X&jp_mail=test#preregister');
       await page.waitForSelector('.mail-start');
       assert.equal(await page.locator('.preview-code, .mail-preview-note, .mail-test-note').count(), 0);
+      assert.equal(await page.getAttribute('.email-field','placeholder'), 'name@example.com');
       await page.fill('.email-field','app@example.test');
       await page.check('.mail-agree');
       await page.click('.request-code');
