@@ -12,7 +12,7 @@
 .quiz section { animation: appear .3s ease; }
 .quiz .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .quiz .row button, .quiz .minor { font-size: 14px; text-decoration: underline; text-underline-offset: 5px; }
-.quiz .hint, .quiz dialog p { font-size: 13px; color: var(--text-secondary); line-height: 1.9; margin: 15px auto; }
+.quiz .hint, .quiz #output p { font-size: 13px; color: var(--text-secondary); line-height: 1.9; margin: 15px auto; }
 /* Reuse the original star backdrop, card edges, quotes, lighting and motion.
    Keep the separate editor and private exports outside the reference theme. */
 body.quiz:is([data-screen="question"],[data-screen="result"]) { background: #172942; }
@@ -92,7 +92,7 @@ body.quiz:is([data-screen="question"],[data-screen="result"])::after { content: 
 #choices.list button[aria-pressed="true"] { box-shadow: 0 0 0 3px #344b6b; }
 #choices.list small { display: block; color: #56657b; margin-top: 5px; }
 .kicker { font-family: var(--serif); font-size: 15px; letter-spacing: .14em; }
-.glass, #editor, .quiz dialog {
+.glass, #editor, .quiz #output {
   border-radius: 24px; padding: clamp(18px,4vw,32px);
   border: 1px solid var(--glass-border-bright);
   background: linear-gradient(160deg, rgba(29,71,127,.82),rgba(6,20,47,.92));
@@ -134,11 +134,11 @@ body.quiz::after { background: linear-gradient(rgba(3,13,32,.4),rgba(3,13,32,.58
 .sticky button { width: 100%; }
 #error, #notice, #export-status { font-size: 14px; margin: 0; }
 #error:not(:empty) { margin-bottom: 6px; }
-.quiz dialog { color: var(--moon-080); width: min(94%,510px); max-height: 90svh; overflow: auto; background: var(--night-960); }
-.quiz dialog::backdrop { background: rgba(3,13,32,.78); }
-.quiz dialog .row { position: sticky; top: 0; background: var(--night-960); }
-.quiz dialog h2 { font-size: 20px; }
-.quiz dialog #close { width: 44px; font-size: 27px; text-decoration: none; }
+.quiz #output { color: var(--moon-080); width: min(94%,510px); max-height: 90svh; overflow: auto; background: var(--night-960); }
+.quiz #output::backdrop { background: rgba(3,13,32,.78); }
+.quiz #output .row { position: sticky; top: 0; background: var(--night-960); }
+.quiz #output h2 { font-size: 20px; }
+.quiz #output #close { width: 44px; font-size: 27px; text-decoration: none; }
 #images img { display: block; width: min(100%,285px); margin: 0 auto; border-radius: 12px; }
 #images a, #share button { margin-block: 8px; }
 #share { margin-bottom: 12px; }
@@ -158,4 +158,24 @@ body.quiz::after { background: linear-gradient(rgba(3,13,32,.4),rgba(3,13,32,.58
   #who-i-love .q-answer { font-size: 19px; }
   #who-i-love .q-detail { font-size: 12px; }
   #who-i-love .q-select { padding: 8px 14px; }
+}
+
+/* The home dialog supplies its own controls around the original quiz. */
+.quiz.embedded { min-width: 0; }
+.quiz.embedded .quiz-header { display: none; }
+/* In the smaller dialog, leave space for the swipe hint and the keyboard controls. */
+.embedded[data-screen="question"] #who-i-love :is(.stage-frame,.q-screen) {
+  min-height: calc(100svh - 154px);
+}
+.embedded #who-i-love .q-screen:not(.show-result) { padding-bottom: 6px; }
+.embedded #who-i-love .q-bottom:has(.q-back:disabled) { display: none; }
+.embedded #who-i-love .quiz-tools {
+  background: linear-gradient(#21385c,#0c1e3c); padding: 10px 5px 5px;
+}
+.embedded #who-i-love #pager { margin-block: 5px 2px; }
+.embedded #who-i-love .quiz-tools button { margin-inline: 8px; }
+.embedded #who-i-love #help { font-size: 12px; }
+#who-i-love .result-links [data-register] {
+  font-size: 14px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--glass-border-bright);
+  background: var(--night-920); text-decoration: none;
 }

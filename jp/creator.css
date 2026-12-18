@@ -285,7 +285,7 @@ html:has(.campaign-dialog[open]) { overflow: hidden; }
   background: url("../images/app-ui/close.webp") center / 24px no-repeat; border: 0; border-radius: 50%;
 }
 .sheet .dismiss:focus-visible { outline-offset: -3px; }
-.home .sheet h2 {
+.creation .sheet h2 {
   font-size: clamp(24px,6.3vw,32px); letter-spacing: .12em;
   text-shadow: 0 2px 8px var(--night-960),0 0 20px var(--ice-420);
 }

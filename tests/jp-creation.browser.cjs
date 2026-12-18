@@ -7,6 +7,7 @@ const {join} = require('node:path');
 const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
+const local = 'http://127.0.0.1:8770';
 
 async function fixture(t, browser, width, touch = false, site = origin) {
   const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
@@ -88,9 +89,8 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
-  test(engine.name() + ' local gift preview, platform status and dismissal', async t => {
+  test(engine.name() + ' local gift preview, email entry and dismissal', async t => {
     const browser = await engine.launch();
-    const local = 'http://127.0.0.1:8770';
     try {
       const page = await fixture(t, browser, 320, false, local);
       await page.goto(local + '/jp/');
@@ -106,7 +106,8 @@ for (const engine of [chromium, webkit]) {
         assert.ok(await page.locator('#benefits').evaluate(sheet =>
           sheet.scrollWidth <= sheet.clientWidth && sheet.scrollHeight <= sheet.clientHeight));
         await page.click('#benefits .register-link');
-        await page.waitForSelector('#preregister[open]');
+        await page.waitForSelector('#preregister[open] .email-field');
+        assert.ok(await page.locator('#preregister').evaluate(sheet => sheet.scrollWidth <= sheet.clientWidth));
         assert.equal(await page.locator('dialog[open]').count(), 1);
         await page.click('#preregister .dismiss');
         await page.waitForURL(local + '/jp/');
@@ -120,7 +121,193 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#preregister[open]');
       await page.goBack();
       await page.waitForSelector('dialog[open]', {state:'hidden'});
-      assert.equal(await page.locator('form, input[type=email], input[type=tel]').count(), 0);
+      assert.equal(await page.locator('[data-waitlist-form], input[type=tel], .stores').count(), 0);
+    } finally { await browser.close(); }
+  });
+
+  test(engine.name() + ' local email verification, correction, resend, consent and withdrawal', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 390, false, local);
+      const requests = [];
+      const email = 'sample@example.test';
+      const maskedEmail = 's***@example.test';
+      const manageToken = 'm'.repeat(32);
+      let sendCount = 0;
+      let registered = false;
+      // Mock only these same-origin requests. The fixture rejects all other API traffic.
+      await page.route(local + '/api/jp-preregistration/*', async route => {
+        const request = route.request();
+        const endpoint = request.url().split('/').pop();
+        requests.push([request.method(), endpoint, request.postDataJSON()]);
+        if (endpoint === 'send') {
+          sendCount++;
+          return route.fulfill({json:{challengeId:'test-' + sendCount, previewCode:'01234' + sendCount, expiresIn:600, retryAfter:60}});
+        }
+        if (endpoint === 'verify') {
+          if (request.postDataJSON().code !== '01234' + sendCount) return route.fulfill({status:400, json:{error:'invalid_code'}});
+          if (registered) return route.fulfill({json:{status:'already_registered', maskedEmail, manageToken:'n'.repeat(32)}});
+          registered = true;
+          return route.fulfill({json:{status:'registered', maskedEmail, manageToken}});
+        }
+        if (endpoint === 'cancel') return route.fulfill({json:{status:'cancelled'}});
+        await route.abort();
+      });
+      await page.clock.install();
+      await page.goto(local + '/jp/');
+      await page.click('#hero .register-link');
+      const dialog = page.locator('#preregister[open]');
+      const field = dialog.locator('.email-field');
+      const send = dialog.locator('.request-code');
+      const code = dialog.locator('.code-field');
+      const resend = dialog.locator('.resend-code');
+      const verify = dialog.locator('.verify-code');
+      const complete = dialog.locator('.mail-complete');
+      const error = dialog.locator('.mail-error:visible');
+      const agree = dialog.locator('.mail-agree');
+      await field.fill('invalid');
+      assert.equal(await agree.isChecked(), false);
+      await agree.check();
+      await send.click();
+      assert.match(await error.innerText(), /メールアドレス/);
+      assert.equal(requests.length, 0);
+      await field.fill('first@example.test');
+      await agree.uncheck();
+      await send.click();
+      assert.match(await error.innerText(), /同意/);
+      assert.equal(requests.length, 0);
+      await agree.check();
+      await send.click();
+      await code.waitFor();
+      assert.ok(await resend.isDisabled());
+      await dialog.locator('.change-email').click();
+      await field.fill(email);
+      await agree.check();
+      await send.click();
+      await code.waitFor();
+      assert.ok(await resend.isDisabled());
+      await page.clock.fastForward(61000);
+      assert.ok(await resend.isEnabled());
+      assert.ok(await verify.isEnabled());
+      await page.clock.fastForward(540000);
+      assert.ok(await verify.isDisabled());
+      await resend.click();
+      await dialog.locator('.preview-code').filter({hasText:'012343'}).waitFor();
+      await code.fill('012342');
+      await verify.click();
+      assert.match(await error.innerText(), /認証コード/);
+      assert.equal(await complete.isVisible(), false);
+      await dialog.locator('.preview-code').click();
+      assert.equal(await code.inputValue(), '012343');
+      await verify.click();
+      await complete.waitFor();
+      assert.ok((await dialog.innerText()).includes(maskedEmail));
+      assert.ok(!(await dialog.innerText()).includes(email));
+      assert.ok(await page.evaluate(() =>
+        !/sample@example|012343|m{32}/.test(location.href + JSON.stringify([sessionStorage, localStorage]))));
+      await dialog.locator('.mail-done').click();
+      await page.frameLocator('#quiz[open] iframe').locator('#mode').waitFor();
+      await page.click('#quiz .dismiss');
+      await page.waitForURL(local + '/jp/');
+      await page.click('#hero .register-link');
+      await complete.waitFor();
+      await page.clock.fastForward(61000);
+      await dialog.locator('.other-email').click();
+      await field.fill(email);
+      await agree.check();
+      await send.click();
+      await dialog.locator('.preview-code').click();
+      await verify.click();
+      await complete.waitFor();
+      assert.match(await dialog.locator('h2').innerText(), /登録済み/);
+      await dialog.locator('.stop-mail').click();
+      assert.equal(requests.length, 7);
+      await dialog.locator('.confirm-stop').click();
+      await dialog.locator('.mail-cancelled').waitFor();
+      assert.deepEqual(requests, [
+        ['POST','send',{email:'first@example.test',consent:true}],
+        ['POST','send',{email,consent:true}],
+        ['POST','send',{email,consent:true}],
+        ['POST','verify',{challengeId:'test-3',code:'012342'}],
+        ['POST','verify',{challengeId:'test-3',code:'012343'}],
+        ['POST','send',{email,consent:true}],
+        ['POST','verify',{challengeId:'test-4',code:'012344'}],
+        ['POST','cancel',{manageToken:'n'.repeat(32)}],
+      ]);
+    } finally { await browser.close(); }
+  });
+
+  test(engine.name() + ' direct email dialog keeps keyboard focus and recovers from lockout', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 390, false, local);
+      await page.clock.install();
+      let sent = 0;
+      await page.route(local + '/api/jp-preregistration/send', route => route.fulfill({
+        json:{challengeId:'round-' + ++sent, previewCode:'02345' + sent, expiresIn:600, retryAfter:60}
+      }));
+      await page.route(local + '/api/jp-preregistration/verify', route => route.fulfill({
+        status:423, json:{error:'locked', retryAfter:60}
+      }));
+      await page.goto(local + '/jp/who-i-love/#preregister');
+      const dialog = page.locator('#preregister[open]');
+      const email = dialog.locator('.email-field');
+      await email.fill('mail@example.test');
+      await email.press('ArrowLeft');
+      assert.equal(await email.evaluate(input => document.activeElement === input), true);
+      await dialog.locator('.mail-agree').check();
+      await dialog.locator('.request-code').click();
+      await dialog.locator('.code-field').fill('123456');
+      await dialog.locator('.verify-code').click();
+      await dialog.locator('.mail-time').filter({hasText:'上限'}).waitFor();
+      assert.doesNotMatch(await dialog.innerText(), /有効期限が切れ/);
+      assert.ok(await dialog.locator('.code-field').isDisabled());
+      await page.clock.fastForward(61000);
+      await dialog.locator('.resend-code').click();
+      await dialog.locator('.preview-code').filter({hasText:'023452'}).waitFor();
+      assert.ok(await dialog.locator('.code-field').isEnabled());
+      await page.keyboard.press('Escape');
+      await page.waitForURL(local + '/jp/who-i-love/');
+      assert.ok(await page.isVisible('#choices button[data-active=true]'));
+    } finally { await browser.close(); }
+  });
+
+  test(engine.name() + ' registration overlays the portrait and returns to it in both quiz entry modes', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 390, false, local);
+      await page.goto(local + '/jp/');
+      await page.click('.quiz-link');
+      await page.waitForURL(local + '/jp/#quiz');
+      const frame = page.frameLocator('#quiz[open] iframe');
+      await frame.locator('#mode').click();
+      for (const answer of [0,2,0,0,1]) await frame.locator('#choices.list button').nth(answer).click();
+      await frame.locator('#flip').click();
+      await frame.locator('#portrait-actions').waitFor();
+      assert.equal(await frame.locator('#person-name').innerText(), '江叙');
+      await frame.locator('#result [data-register]').click();
+      await page.waitForSelector('#preregister[open] .email-field');
+      assert.ok(await page.isVisible('#quiz[open]'));
+      await page.click('#preregister .see-gifts');
+      await page.click('#benefits[open] .register-link');
+      await page.waitForSelector('#preregister[open] .email-field');
+      await page.click('#preregister .dismiss');
+      await page.waitForURL(local + '/jp/#quiz');
+      await frame.locator('#portrait-actions').waitFor();
+      assert.equal(await frame.locator('#person-name').innerText(), '江叙');
+      await page.click('#quiz .dismiss');
+      await page.waitForURL(local + '/jp/');
+      // A shared link must still work without the home document or a parent frame.
+      const direct = local + '/jp/who-i-love/';
+      await page.goto(direct);
+      await page.waitForSelector('#portrait-actions');
+      await page.click('#result [data-register]');
+      await page.waitForSelector('#preregister[open] .email-field');
+      assert.equal(new URL(page.url()).pathname, '/jp/who-i-love/');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#preregister[open]', {state:'hidden'});
+      assert.equal(await page.innerText('#person-name'), '江叙');
+      assert.ok(await page.isVisible('#portrait-actions'));
     } finally { await browser.close(); }
   });
 
@@ -160,7 +347,16 @@ for (const engine of [chromium, webkit]) {
       }
       await page.click('label[for=shy]');
       assert.match(await page.innerText('blockquote:visible'), /会いたかった/);
-      await page.click('.quiz-link');
+      const home = page.url();
+      for (const selector of ['.quiz-link','.nav-links a[href$="/who-i-love/"]','#diagnosis .action']) {
+        await page.click(selector);
+        await page.waitForURL(home + '#quiz');
+        await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();
+        await page.click('#quiz .dismiss');
+        await page.waitForURL(home);
+      }
+      assert.equal(page.context().pages().length, 1);
+      await page.goto(quiz);
       await page.waitForSelector('#choices button');
       assert.equal(page.url(), quiz);
       assert.ok(await page.isVisible('#blank'));

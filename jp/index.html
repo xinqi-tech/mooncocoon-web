@@ -30,6 +30,8 @@
   <link rel="stylesheet" href="../jp/creator.css">
   <script defer src="../title-plates.js"></script>
   <script defer src="../region.js"></script>
+  <link rel="stylesheet" href="../jp/registration.css">
+  <script defer src="../jp/registration.js"></script>
   <script defer src="../jp/site.js"></script>
 </head>
 <body class="creation home">
@@ -40,7 +42,7 @@
       <div class="nav-links">
         <a href="#pv">PV</a>
         <a href="#modules">機能紹介</a>
-        <a href="../jp/who-i-love/">恋愛診断</a>
+        <a href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断</a>
         <a href="#preregister" aria-haspopup="dialog">事前登録</a>
         <a href="#faq">FAQ</a>
       </div>
@@ -67,7 +69,7 @@
             <span><img src="../images/app-ui/gift-closed.webp" width="32" height="32" alt=""></span>特典
           </a>
         </div>
-        <a class="quiz-link" href="../jp/who-i-love/">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
+        <a class="quiz-link" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
       </div>
       <a class="scroll-hint" href="#pv" aria-label="紹介映像を見る"><img src="../images/app-ui/down.png" alt=""></a>
     </section>
@@ -125,7 +127,7 @@
       <div class="diagnosis-info">
         <h2>あなたの心をひくのは、どんな人？</h2>
         <p>5つの質問で、あなただけのAIパートナーを一枚のカードに。</p>
-        <a class="action" href="../jp/who-i-love/">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
+        <a class="action" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
       </div>
       <div class="sample">
         <fieldset>
@@ -158,6 +160,13 @@
         <p>招待用の画像には診断結果のひと言が入ります。名前や書き加えた設定は入りません。招待リンクには回答も含まれません。自分用の画像には設定がすべて入るので、取り扱いにご注意ください。</p></details>
     </section>
   </main>
+  <dialog id="quiz" class="campaign-dialog" aria-labelledby="quiz-title">
+    <div class="quiz-bar">
+      <h2 id="quiz-title">恋愛診断</h2>
+      <a href="#preregister" data-register aria-haspopup="dialog">事前登録</a>
+      <button type="button" class="dismiss" aria-label="診断を閉じる" autofocus></button>
+    </div>
+  </dialog>
   <dialog id="preregister" class="campaign-dialog" aria-labelledby="register-title">
     <div class="sheet">
       <button type="button" class="dismiss" aria-label="閉じる" autofocus></button>
@@ -306,47 +315,6 @@
   if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
     document.getElementById('benefits-status').replaceWith(document.getElementById('benefits-preview').content);
   }
-
-  // Keep the quiz's #preregister link and allow direct links to either sheet.
-  const sheets = [...document.querySelectorAll('.campaign-dialog')];
-  let sheetOpener;
-  function syncSheet() {
-    const target = sheets.find(sheet => '#' + sheet.id === location.hash);
-    for (const sheet of sheets) {
-      if (sheet.open && sheet !== target) sheet.close();
-    }
-    if (target && !target.open) target.showModal();
-    if (!target && sheetOpener) {
-      sheetOpener.focus({preventScroll:true});
-      sheetOpener = null;
-    }
-  }
-  for (const link of document.querySelectorAll('a[aria-haspopup="dialog"]')) {
-    link.addEventListener('click', event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (link.closest('dialog')) {
-        // Going between the two panels should still take just one Back to exit.
-        history.replaceState(history.state, '', link.hash);
-      } else {
-        sheetOpener = link;
-        history.pushState(null, '', link.hash);
-      }
-      syncSheet();
-    });
-  }
-  for (const sheet of sheets) {
-    sheet.addEventListener('click', event => {
-      if (event.target === sheet || event.target.closest('.dismiss')) sheet.close();
-    });
-    sheet.addEventListener('close', () => {
-      if (sheet.open || location.hash !== '#' + sheet.id) return;
-      if (sheetOpener) history.back();
-      else history.replaceState(history.state, '', location.pathname + location.search);
-    });
-  }
-  addEventListener('hashchange', syncSheet);
-  syncSheet();
 
   // Keep one audible source. Scrolling never interrupts a PV or music the visitor started.
   function takeSound(source) {

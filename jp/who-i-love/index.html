@@ -30,12 +30,14 @@
   <script defer src="model.js"></script>
   <script defer src="../../vendor/qrcode-generator.js"></script>
   <script defer src="poster.js"></script>
+  <link rel="stylesheet" href="../registration.css">
   <script defer src="app.js"></script>
+  <script defer src="../registration.js"></script>
 </head>
 <body class="creation quiz" data-screen="question">
   <header class="quiz-header">
     <a class="wordmark" href="../"><img src="../assets/brand-logo.png" alt="LunaKoru ホーム"></a>
-    <a href="../#preregister">事前登録は準備中です</a>
+    <a href="#preregister" data-register aria-haspopup="dialog">事前登録</a>
   </header>
   <main>
     <p id="memory" role="alert" hidden>一時保存ができません。このページを離れる前に、設定をコピーするか画像で保存してください。</p>
@@ -114,7 +116,7 @@
               </div>
               <div class="result-links">
                 <button class="minor" data-action="review">回答を見直す</button>
-                <a href="../#preregister">事前登録は準備中です</a>
+                <a href="#preregister" data-register aria-haspopup="dialog">事前登録</a>
               </div>
             </section>
             <div class="q-live" role="status" aria-live="polite"></div>
@@ -186,5 +188,12 @@
       <textarea id="manual-copy" aria-label="コピー用テキスト" readonly hidden></textarea>
     </dialog>
   </main>
+  <dialog id="preregister" class="campaign-dialog" aria-labelledby="register-title">
+    <div class="sheet">
+      <button type="button" class="dismiss" aria-label="閉じる" autofocus></button>
+      <h2 id="register-title">事前登録</h2>
+      <p>日本版の事前登録は準備中です。</p>
+    </div>
+  </dialog>
 </body>
 </html>

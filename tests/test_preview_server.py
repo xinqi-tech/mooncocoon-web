@@ -1,7 +1,9 @@
-"""LAN test preview routing; all upstream calls mocked, no real SMS or API writes."""
+"""Preview routes and local JP mail flow. No real email, SMS or upstream writes."""
 import http.client
 import importlib.util
 import io
+import json
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 import threading
@@ -22,21 +24,25 @@ class PreviewTest(unittest.TestCase):
         # Socket stays loopback; model the explicit LAN address without exposing the fixture.
         self.server.server_address = ('192.168.1.4', self.port)
         self.server.real_test = True
+        self.server.jp_mail = preview.JpMailPreview()
         self.origin = f'http://192.168.1.4:{self.port}'
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def request(self, method, path, origin=None, host=None, body=None):
+    def request(self, method, path, origin=None, host=None, body=None, content_type='application/json'):
         conn = http.client.HTTPConnection('127.0.0.1', self.port)
         headers = {'Host': host or f'192.168.1.4:{self.port}'}
         if origin: headers['Origin'] = origin
-        if body: headers['Content-Type'] = 'application/json'
+        if body: headers['Content-Type'] = content_type
         conn.request(method, path, body=body, headers=headers)
         response = conn.getresponse()
         status, data = response.status, response.read()
         conn.close()
+        if path.startswith(preview.JP_MAIL):
+            self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+            self.assertEqual(response.headers.get_content_type(), 'application/json')
         return status, data
 
     def test_japanese_campaign_is_static_and_separate_from_product_registration(self):
@@ -44,6 +50,7 @@ class PreviewTest(unittest.TestCase):
             self.server.real_test = test_mode
             with patch.object(preview, 'urlopen') as upstream:
                 for path in ('/jp/', '/jp/index.html', '/jp/creator.css', '/jp/assets/brand-logo.png',
+                             '/jp/registration.css', '/jp/registration.js',
                              '/jp/who-i-love/', '/jp/who-i-love/app.js', '/jp/who-i-love/model.js',
                              '/jp/who-i-love/poster.js', '/jp/who-i-love/style.css'):
                     self.assertEqual(self.request('GET', path)[0], 200, path)
@@ -51,6 +58,99 @@ class PreviewTest(unittest.TestCase):
                 for path in ('/jp/product/', '/jp/who-i-love/../product/', '/jp/%2e%2e/README.md'):
                     self.assertEqual(self.request('GET', path)[0], 404)
                 upstream.assert_not_called()
+
+    def use_local_mail(self):
+        self.server.server_address = ('127.0.0.1', self.port)
+        self.server.real_test = False
+        self.host = f'127.0.0.1:{self.port}'
+        self.origin = 'http://' + self.host
+        self.address = {'email': 'Promo+JP@example.test', 'consent': True}
+        # Keep the production proxy completely out of these tests.
+        upstream = patch.object(preview, 'urlopen')
+        self.addCleanup(upstream.stop)
+        self.addCleanup(upstream.start().assert_not_called)
+
+    def mail(self, action, data, expected=200):
+        status, body = self.request('POST', preview.JP_MAIL + action, self.origin, self.host, json.dumps(data))
+        self.assertEqual(status, expected)
+        return json.loads(body)
+
+    def test_japanese_mail_rejects_lan_test_proxy_untrusted_and_non_json(self):
+        path = preview.JP_MAIL + 'send'
+        self.server.real_test = False
+        self.assertEqual(self.request('POST', path, self.origin, body='{}')[0], 403)
+        self.use_local_mail()
+        self.server.real_test = True
+        self.mail('send', self.address, 403)
+        self.server.real_test = False
+        for origin, host in [(None, self.host), ('https://other.test', self.host),
+                             (f'http://localhost:{self.port}', self.host), ('http://invalid', 'invalid')]:
+            self.assertEqual(self.request('POST', path, origin, host, '{}')[0], 403)
+        self.assertEqual(self.request('GET', path, self.origin, self.host)[0], 405)
+        self.assertEqual(self.request('POST', path, self.origin, self.host, '{}', 'text/plain')[0], 415)
+        self.assertEqual(self.request('POST', path, self.origin, self.host, '{')[0], 400)
+        self.mail('send', [], 400)
+        self.mail('send', 'a' * 2048, 413)
+        self.mail('send?debug=1', self.address, 404)
+        self.assertFalse(self.server.jp_mail.mailboxes)
+
+    def test_japanese_mail_validation(self):
+        self.use_local_mail()
+        for value in ('', None, ['a@b.test'], 'bad', 'a@b', 'a..b@c.test', 'x@-b.test', 'a' * 65 + '@b.test'):
+            self.assertEqual(self.mail('send', dict(self.address, email=value), 400)['error'], 'invalid_email')
+        for consent in (False, 1, 'true'):
+            self.assertEqual(self.mail('send', dict(self.address, consent=consent), 400)['error'], 'consent_required')
+        self.assertFalse(self.server.jp_mail.mailboxes)
+
+    @patch.object(preview, 'monotonic')
+    def test_japanese_mail_resend_lock_and_expiry(self, clock):
+        self.use_local_mail()
+        clock.return_value = 10
+        with patch.object(preview.secrets, 'randbelow', return_value=7):
+            first = self.mail('send', self.address)
+        self.assertEqual(first['previewCode'], '000007')
+        self.assertEqual((first['expiresIn'], first['retryAfter']), (600, 60))
+        challenge = {'challengeId':first['challengeId'], 'code':'000008'}
+        for _ in range(4):
+            self.assertEqual(self.mail('verify', challenge, 400)['error'], 'invalid_code')
+        self.assertEqual(self.mail('verify', challenge, 423)['error'], 'locked')
+        challenge['code'] = first['previewCode']
+        self.assertEqual(self.mail('verify', challenge, 423)['error'], 'locked')
+        clock.return_value = 69.5
+        same = dict(self.address, email='  promo+jp@EXAMPLE.test  ')
+        self.assertEqual(self.mail('send', same, 429), {'error':'rate_limited', 'retryAfter':1})
+        clock.return_value = 70
+        second = self.mail('send', same)
+        self.assertEqual(self.mail('verify', challenge, 410)['error'], 'expired')
+        clock.return_value = 670
+        self.assertEqual(self.mail('verify', {'challengeId':second['challengeId'],
+                                               'code':second['previewCode']}, 410)['error'], 'expired')
+
+    @patch.object(preview, 'monotonic')
+    def test_japanese_mail_once_only_deduplication_and_cancellation(self, clock):
+        self.use_local_mail()
+        clock.return_value = 1
+        def verify_request():
+            sent = self.mail('send', self.address)
+            self.assertNotIn('status', sent)
+            return {'challengeId':sent['challengeId'], 'code':sent['previewCode']}
+        payload = json.dumps(verify_request())
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.request('POST', preview.JP_MAIL+'verify',
+                                                           self.origin, self.host, payload), range(2)))
+        self.assertEqual(sorted(status for status, _ in results), [200, 410])
+        first = next(json.loads(body) for status, body in results if status == 200)
+        self.assertEqual(first['status'], 'registered')
+        self.assertEqual(first['maskedEmail'], 'p***@example.test')
+        self.assertNotIn(self.address['email'].lower(), repr(self.server.jp_mail.mailboxes))
+        clock.return_value += 60
+        second = self.mail('verify', verify_request())
+        self.assertEqual(second['status'], 'already_registered')
+        self.assertEqual(self.mail('cancel', {'manageToken':first['manageToken']}, 403)['error'], 'invalid_token')
+        manage = {'manageToken':second['manageToken']}
+        self.assertEqual(self.mail('cancel', manage)['status'], 'cancelled')
+        self.assertEqual(self.mail('cancel', manage, 403)['error'], 'invalid_token')
+        self.assertEqual(self.mail('verify', verify_request())['status'], 'registered')
 
     def test_review_does_not_replace_public_policy_by_default(self):
         status, html = self.request('GET', '/privacy-policy/en/')
