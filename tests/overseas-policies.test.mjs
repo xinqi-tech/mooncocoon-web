@@ -23,7 +23,7 @@ for (const lang of ['ja', 'en']) {
       assert.ok(html.includes('href="https://www.lunakoru.com/' + doc + '/' + lang + '/"'))
       assert.match(html, /HEABOO PTE\. LTD\./)
       assert.match(html, lang === 'ja' ? /18歳以上/ : /at least 18|18 and over/)
-      for (const term of ['iOS', 'Android', 'Google', 'Apple', 'mailto:techxinqi@gmail.com']) {
+      for (const term of ['iOS', 'Android', 'Google', 'LINE', 'Apple', 'mailto:techxinqi@gmail.com']) {
         assert.ok(html.includes(term), term)
       }
       assert.ok(html.includes('href="../../' + otherDoc + '/' + lang + '/"'))
@@ -44,7 +44,7 @@ for (const lang of ['ja', 'en']) {
 test('account deletion keeps SMS and email alongside overseas identity verification', () => {
   for (const path of ['account-deletion/index.html', 'account-deletion/zh/index.html']) {
     const html = readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-    for (const term of ['Google', 'Apple', 'iOS', 'mailto:techxinqi@gmail.com']) assert.ok(html.includes(term))
+    for (const term of ['Google', 'LINE', 'Apple', 'iOS', 'mailto:techxinqi@gmail.com']) assert.ok(html.includes(term))
     assert.match(html, /six-digit|6 位验证码/)
     assert.match(html, /No linked phone number|未绑定手机号/)
   }
