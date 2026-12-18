@@ -40,6 +40,11 @@ body.quiz:is([data-screen="question"],[data-screen="result"])::after { content: 
 #who-i-love .q-analysis-title { font-size: clamp(21px,6vw,25px); letter-spacing: .04em; }
 #who-i-love .q-flip-stage { flex: none; height: auto; max-height: none; }
 #who-i-love .q-flipper, #who-i-love .q-analysis { height: auto; min-height: 425px; }
+/* WebKit can paint a mirrored portrait through the front despite backface-visibility.
+   With the original 950ms easing the card turns edge-on at about 145ms.
+   The shared reduced-motion rule disables both transitions together. */
+#who-i-love .q-face { transition: opacity 0s linear 145ms; }
+#who-i-love .q-face[aria-hidden="true"] { opacity: 0; }
 #who-i-love .q-person { text-align: left; }
 #who-i-love .q-person-art img { max-width: none; }
 /* WebKit produces striped highlights with color-dodge on the masked clothing. */

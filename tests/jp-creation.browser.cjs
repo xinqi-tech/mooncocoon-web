@@ -91,15 +91,20 @@ for (const engine of [chromium, webkit]) {
       for (const i of [1,2,0,3,1]) await page.locator('#choices button').nth(i).click();
       assert.equal(await page.innerText('#summary'), '揺るぎない特別扱い');
       assert.equal(await page.isVisible('#portrait-actions'), false);
+      const faceOpacity = () => page.locator('.q-flipper .q-face').evaluateAll(faces =>
+        faces.map(face => getComputedStyle(face).opacity));
+      assert.deepEqual(await faceOpacity(), ['1', '0']);
       await page.click('#flip');
       await page.waitForFunction(() => document.getElementById('portrait').naturalWidth > 0);
       assert.equal(await page.innerText('#person-name'), '裴凛');
       assert.match(await page.innerText('#person-meta'), /古時計の修復士.*30歳/);
       assert.equal(await page.getAttribute('#person','aria-hidden'), 'false');
+      assert.deepEqual(await faceOpacity(), ['0', '1']);
       assert.match(await page.getAttribute('#quiz-qr','src'), /^data:image/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.click('#analysis');
       assert.equal(await page.getAttribute('#person','aria-hidden'), 'true');
+      assert.deepEqual(await faceOpacity(), ['1', '0']);
       await page.click('#flip');
       await page.reload();
       await page.waitForSelector('#portrait-actions');
