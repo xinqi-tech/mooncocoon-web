@@ -206,8 +206,8 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await page.evaluate(() =>
         !/sample@example|012343|m{32}/.test(location.href + JSON.stringify([sessionStorage, localStorage]))));
       await dialog.locator('.mail-done').click();
-      await page.frameLocator('#quiz[open] iframe').locator('#mode').waitFor();
-      await page.click('#quiz .dismiss');
+      await page.frameLocator('#quiz[open] iframe').locator('#choices .q-card[data-active=true]').waitFor();
+      await page.mouse.click(2, 2); // Dismiss via the backdrop.
       await page.waitForURL(local + '/jp/');
       await page.click('#hero .register-link');
       await complete.waitFor();
@@ -276,15 +276,32 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
       const page = await fixture(t, browser, 390, false, local);
-      await page.goto(local + '/jp/');
+      // A saved list preference from the standalone page must not strand the popup in list mode.
+      const direct = local + '/jp/who-i-love/';
+      await page.goto(direct);
+      await page.click('#mode');
+      await page.waitForSelector('#choices.list button');
+      await page.click('.q-logo');
+      await page.waitForURL(local + '/jp/');
       await page.click('.quiz-link');
       await page.waitForURL(local + '/jp/#quiz');
       const frame = page.frameLocator('#quiz[open] iframe');
-      await frame.locator('#mode').click();
-      for (const answer of [0,2,0,0,1]) await frame.locator('#choices.list button').nth(answer).click();
+      const front = frame.locator('#choices .q-card[data-active=true]');
+      await front.waitFor();
+      assert.equal(await page.locator('#quiz .quiz-bar, #quiz .dismiss, #quiz [data-register]').count(), 0);
+      assert.equal(await frame.locator('.quiz-tools:visible, .quiz-header:visible').count(), 0);
+      const hidesScrollbar = el => getComputedStyle(el).scrollbarWidth === 'none' ||
+        getComputedStyle(el, '::-webkit-scrollbar').display === 'none';
+      assert.ok(await frame.locator('html').evaluate(hidesScrollbar));
+      // With no list or pager, choose A/C/A/A/B directly from the stack.
+      for (const turns of [0,-2,0,0,1]) {
+        for (let i = 0; i < Math.abs(turns); i++) await front.press(turns < 0 ? 'ArrowLeft' : 'ArrowRight');
+        await front.click();
+      }
       await frame.locator('#flip').click();
       await frame.locator('#portrait-actions').waitFor();
       assert.equal(await frame.locator('#person-name').innerText(), '江叙');
+      assert.ok(await frame.locator('.q-screen').evaluate(hidesScrollbar));
       await frame.locator('#result [data-register]').click();
       await page.waitForSelector('#preregister[open] .email-field');
       assert.ok(await page.isVisible('#quiz[open]'));
@@ -295,10 +312,9 @@ for (const engine of [chromium, webkit]) {
       await page.waitForURL(local + '/jp/#quiz');
       await frame.locator('#portrait-actions').waitFor();
       assert.equal(await frame.locator('#person-name').innerText(), '江叙');
-      await page.click('#quiz .dismiss');
+      await frame.locator('.q-logo').click();
       await page.waitForURL(local + '/jp/');
       // A shared link must still work without the home document or a parent frame.
-      const direct = local + '/jp/who-i-love/';
       await page.goto(direct);
       await page.waitForSelector('#portrait-actions');
       await page.click('#result [data-register]');
@@ -352,7 +368,7 @@ for (const engine of [chromium, webkit]) {
         await page.click(selector);
         await page.waitForURL(home + '#quiz');
         await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();
-        await page.click('#quiz .dismiss');
+        await page.keyboard.press('Escape');
         await page.waitForURL(home);
       }
       assert.equal(page.context().pages().length, 1);

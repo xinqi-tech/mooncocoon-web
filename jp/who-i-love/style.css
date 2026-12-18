@@ -160,21 +160,23 @@ body.quiz::after { background: linear-gradient(rgba(3,13,32,.4),rgba(3,13,32,.58
   #who-i-love .q-select { padding: 8px 14px; }
 }
 
-/* The home dialog supplies its own controls around the original quiz. */
+/* Only the home popup uses the full card surface. Keep long results scrollable. */
 .quiz.embedded { min-width: 0; }
-.quiz.embedded .quiz-header { display: none; }
-/* In the smaller dialog, leave space for the swipe hint and the keyboard controls. */
-.embedded[data-screen="question"] #who-i-love :is(.stage-frame,.q-screen) {
-  min-height: calc(100svh - 154px);
-}
-.embedded #who-i-love .q-screen:not(.show-result) { padding-bottom: 6px; }
+.quiz.embedded :is(.quiz-header,.quiz-tools),
 .embedded #who-i-love .q-bottom:has(.q-back:disabled) { display: none; }
-.embedded #who-i-love .quiz-tools {
-  background: linear-gradient(#21385c,#0c1e3c); padding: 10px 5px 5px;
+/* Reuse the result screen's top-left space for Back, clear of the stacked cards. */
+.embedded #who-i-love .q-bottom {
+  position: absolute; inset: var(--page-top) auto auto 26px; padding: 0; min-height: 0;
 }
-.embedded #who-i-love #pager { margin-block: 5px 2px; }
-.embedded #who-i-love .quiz-tools button { margin-inline: 8px; }
-.embedded #who-i-love #help { font-size: 12px; }
+.embedded #who-i-love .q-back {
+  min-height: 40px; text-decoration: underline; text-underline-offset: 4px; color: white;
+}
+html:has(> .quiz.embedded), .quiz.embedded :is(.q-screen,#output) {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+html:has(> .quiz.embedded)::-webkit-scrollbar,
+.quiz.embedded :is(.q-screen,#output)::-webkit-scrollbar { display: none; }
 #who-i-love .result-links [data-register] {
   font-size: 14px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--glass-border-bright);
   background: var(--night-920); text-decoration: none;

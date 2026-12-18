@@ -17,6 +17,7 @@
     });
     const close = () => frame.closest('dialog').close();
     document.querySelectorAll('.q-logo, .quiz-header .wordmark').forEach(link => {
+      link.setAttribute('aria-label', '診断を閉じる');
       link.addEventListener('click', event => { event.preventDefault(); close(); });
     });
     document.addEventListener('keydown', event => {
@@ -37,12 +38,16 @@
   if (local) setupMail(registration);
   let opener;
   function loadQuiz() {
-    if (quiz.querySelector('iframe')) return;
+    const mounted = quiz.querySelector('iframe');
+    if (mounted) return mounted.focus({preventScroll:true});
     const content = document.createElement('iframe');
     content.id = 'quiz-frame';
     content.title = '恋愛診断とパートナーカード';
     content.src = document.querySelector('.quiz-link').href;
     content.addEventListener('open-registration', () => navigate('preregister', quiz));
+    content.addEventListener('load', () => {
+      if (quiz.open && location.hash === '#quiz') content.focus({preventScroll:true});
+    }, {once:true});
     quiz.append(content);
   }
   function sync() {
@@ -52,8 +57,10 @@
       if (panel.open && panel !== target && !(panel === quiz && keepQuiz)) panel.close();
     }
     if (quiz && (target === quiz || keepQuiz)) {
-      if (!quiz.open) quiz.showModal();
-      loadQuiz();
+      if (!quiz.open) {
+        quiz.showModal();
+        loadQuiz();
+      }
     }
     if (target && !target.open) target.showModal();
     if (!target && opener) {

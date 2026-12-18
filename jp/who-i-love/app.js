@@ -76,7 +76,8 @@
       state = previous;
       screen = saved.screen;
       step = Number.isInteger(saved.step) && saved.step >= 0 && saved.step < pages ? saved.step : 0;
-      list = saved.list === true;
+      // The popup has no list toggle. Keep the standalone draft's answers on the swipe deck.
+      list = saved.list === true && window.frameElement?.id !== 'quiz-frame';
       if (screen === 'result' && !complete()) screen = 'question';
       if (screen === 'profile' && (!rows().length || invalidField())) screen = 'edit';
     }
