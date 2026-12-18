@@ -13,37 +13,50 @@
 .quiz .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .quiz .row button, .quiz .minor { font-size: 14px; text-decoration: underline; text-underline-offset: 5px; }
 .quiz .hint, .quiz dialog p { font-size: 13px; color: var(--text-secondary); line-height: 1.9; margin: 15px auto; }
-.quiz #question { padding: 0 12px; text-shadow: 0 2px 8px rgba(3,13,32,.75); }
-#step, .kicker { font-family: var(--serif); font-size: 15px; letter-spacing: .14em; }
-.quiz progress { width: 100%; height: 4px; accent-color: var(--ice-340); display: block; margin: 4px auto 28px; }
-#choices { display: grid; gap: 10px; margin: 32px auto 8px; touch-action: pan-y pinch-zoom; }
-#choices button {
-  position: relative;
-  border-radius: 22px; padding: 18px 22px;
-  background: linear-gradient(145deg,white,var(--paper) 65%,var(--ice-340));
-  border: 2px solid white; box-shadow: 0 6px 32px rgba(3,13,32,.22);
-  display: flex; align-items: center; gap: 16px;
-  text-align: left; color: var(--night-920);
-  font: 400 17px/1.7 var(--serif);
+/* Reuse the original star backdrop, card edges, quotes, lighting and motion.
+   Keep the separate editor and private exports outside the reference theme. */
+body.quiz:is([data-screen="question"],[data-screen="result"]) { background: #172942; }
+.quiz:is([data-screen="question"],[data-screen="result"]) .quiz-header { display: none; }
+body.quiz:is([data-screen="question"],[data-screen="result"])::before,
+body.quiz:is([data-screen="question"],[data-screen="result"])::after { content: none; }
+.quiz:is([data-screen="question"],[data-screen="result"]) main { width: 100%; padding: 0; }
+#who-i-love { font-family: var(--sans); line-height: normal; text-align: left; }
+#who-i-love section { animation: none; }
+#who-i-love .stage-frame { min-height: 100vh; min-height: 100svh; }
+#who-i-love .q-logo { display: grid; align-items: center; }
+#who-i-love .q-logo img { width: 100%; filter: brightness(0) invert(1) drop-shadow(0 0 6px #d7ecff66); }
+#who-i-love .q-question, #who-i-love .q-result-intro, #who-i-love .q-analysis-title { font-family: var(--serif); }
+#who-i-love .q-question { text-wrap: initial; }
+#who-i-love .q-back { min-height: 0; }
+#who-i-love .q-card:focus:not(:focus-visible) { outline: none; }
+#who-i-love .q-select { white-space: nowrap; min-width: 75px; text-align: center; line-height: 1.4; cursor: pointer; }
+#who-i-love .q-answer { font-family: var(--sans); text-wrap: balance; }
+#who-i-love .q-question.three-lines { line-height: 1.4; }
+#who-i-love .q-card { cursor: grab; }
+#who-i-love .q-card:active { cursor: grabbing; }
+#who-i-love .q-result { text-align: center; }
+#who-i-love .q-analysis-title { font-size: 21px; letter-spacing: .04em; }
+#who-i-love .q-result .availability { color: white; margin: 0 auto; }
+#who-i-love .q-flip-stage { flex: none; height: auto; max-height: none; }
+#who-i-love .q-flipper, #who-i-love .q-analysis { height: auto; min-height: 395px; }
+#who-i-love .q-result .minor { margin: 18px auto 0; }
+#who-i-love .q-quiz:has(#jump:not([hidden])) .q-heading { min-height: 0; }
+#who-i-love #jump { margin: 12px auto; }
+#who-i-love #jump button { font-size: 14px; }
+.quiz-tools { text-align: center; color: var(--ice-340); padding: 16px 12px max(24px,env(safe-area-inset-bottom)); }
+.quiz-tools #help { font-size: 13px; max-width: 390px; line-height: 1.8; margin: 0 auto; }
+#who-i-love .quiz-tools button { margin-inline: 14px; font-size: 14px; text-underline-offset: 4px; text-decoration: underline; }
+#pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-block: 10px; }
+#who-i-love #pager button { width: 44px; border-radius: 50%; border: 1px solid var(--glass-border-bright); background: var(--glass-fill); font-size: 20px; text-decoration: none; }
+#choices.list { display: grid; gap: 10px; margin: 8px 24px 16px; }
+#choices.list button {
+  background: linear-gradient(130deg,#fff,#e8edf3); color: #202f48; text-align: left;
+  display: flex; align-items: center; gap: 14px; padding: 15px; border-radius: 18px;
+  line-height: 1.55; font-size: 16px;
 }
-#choices button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--night-860),0 0 0 5px #fff2ce; }
-#choices button:hover { background: white; }
-#choices b { color: var(--night-860); font-size: 20px; }
-#choices:not(.list) button {
-  flex-direction: column; justify-content: space-between; width: min(92%,390px);
-  margin: 0 auto; padding: 38px 30px;
-  text-align: center; min-height: clamp(240px,36svh,350px);
-  font-size: clamp(20px,4.5vw,26px); letter-spacing: .045em;
-  box-shadow: 0 10px 42px rgba(3,13,32,.25), 9px 6px 0 -1px rgba(199,229,255,.6), -9px 6px 0 -1px rgba(199,229,255,.6);
-  animation: turn .35s ease;
-}
-#choices:not(.list) button::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(29,71,127,.22); border-radius: 16px; }
-#choices small { font: 13px var(--sans); letter-spacing: .09em; }
-#choices.list small { display: none; }
-#pager { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 20px auto 0; font-family: var(--serif); }
-#pager button { width: 46px; height: 46px; font-size: 22px; border-radius: 50%; border: 1px solid var(--glass-border-bright); background: var(--glass-fill); }
-#pager button:hover { background: var(--glass-romantic); }
-#question .row:last-child, #profile .row, #editor .row { margin-top: 18px; border-top: 1px solid var(--glass-border); padding-top: 8px; }
+#choices.list button[aria-pressed="true"] { box-shadow: 0 0 0 3px #344b6b; }
+#choices.list small { display: block; color: #56657b; margin-top: 5px; }
+.kicker { font-family: var(--serif); font-size: 15px; letter-spacing: .14em; }
 .glass, #editor, .quiz dialog {
   border-radius: 24px; padding: clamp(18px,4vw,32px);
   border: 1px solid var(--glass-border-bright);
@@ -52,9 +65,6 @@
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
 }
 .kicker { color: var(--ice-340); margin: 0 0 20px; }
-#result .glass { margin-top: 6vh; padding-block: 48px; }
-#result .glass p:not(.kicker) { color: var(--text-secondary); margin: 24px auto 32px; font-size: 14px; max-width: 25em; }
-#result .minor { margin-top: 18px; }
 #profile .glass { animation: turn .45s ease; }
 @keyframes turn { from { transform: perspective(1100px) rotateY(-70deg); opacity: .35; } }
 #profile dl { text-align: left; margin: 0; }
@@ -100,8 +110,17 @@ body.quiz::after { background: linear-gradient(rgba(3,13,32,.4),rgba(3,13,32,.58
 @media(max-width: 540px) {
   .actions { grid-template-columns: 1fr; }
   .quiz .row button { font-size: 13px; }
-  .quiz #question { padding: 0 4px; }
-  #choices { margin-top: 20px; }
-  #choices.list button { font-size: 15px; padding: 14px; }
   .quiz-header a:last-child { font-size: 12px; }
+}
+
+/* Preserve the Japanese title breaks at narrow widths; very short viewports
+   need extra space inside the card for kana and the confirmation button. */
+@media(max-width: 370px) {
+  #who-i-love .q-question { font-size: min(24px,calc((100vw - 63px) / 12)); }
+}
+@media(max-height: 640px) {
+  #who-i-love .q-deck { min-height: 278px; }
+  #who-i-love .q-answer { font-size: 19px; }
+  #who-i-love .q-detail { font-size: 12px; }
+  #who-i-love .q-select { padding: 8px 14px; }
 }

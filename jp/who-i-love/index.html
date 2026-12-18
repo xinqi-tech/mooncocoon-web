@@ -24,13 +24,15 @@
   <link rel="icon" href="../../images/app-logo.jpg">
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../creator.css">
+  <!-- Load the original layout and artwork, never the Chinese character-matching script. -->
+  <link rel="stylesheet" href="../../who-i-love/style.css?v=20261120-fit">
   <link rel="stylesheet" href="style.css">
   <script defer src="model.js"></script>
   <script defer src="app.js"></script>
   <script defer src="../../vendor/qrcode-generator.js"></script>
   <script defer src="poster.js"></script>
 </head>
-<body class="creation quiz">
+<body class="creation quiz" data-screen="question">
   <header class="quiz-header">
     <a class="wordmark" href="../"><img src="../assets/brand-logo.png" alt="LunaKoru ホーム"></a>
     <a href="../#preregister">事前登録は準備中です</a>
@@ -38,35 +40,59 @@
   <main>
     <p id="memory" role="alert" hidden>一時保存ができません。このページを離れる前に、設定をコピーするか画像で保存してください。</p>
     <noscript>カードをつくるにはJavaScriptを有効にしてください。</noscript>
-    <section id="question" hidden>
-      <div class="row">
-        <span id="step"></span>
+    <div id="who-i-love">
+      <div class="stage-frame">
+        <div class="q-stage">
+          <div class="q-screen">
+            <header class="q-top">
+              <button type="button" class="q-restart" data-action="clear" hidden>もう一度</button>
+              <a class="q-logo" href="../"><img src="../assets/brand-logo.png" alt="LunaKoru ホーム"></a>
+            </header>
+            <section class="q-quiz" id="question" hidden>
+              <div class="q-heading">
+                <p id="step" class="q-count" role="img"></p>
+                <h1 class="q-question" tabindex="-1"></h1>
+              </div>
+              <div id="jump" role="group" aria-label="見直す質問" hidden></div>
+              <div id="choices" class="q-deck" role="group" aria-label="左右にスワイプするか、矢印キーでカードをめくってください。手前のカードを選ぶと次に進みます。"></div>
+              <div class="q-bottom">
+                <button type="button" id="back" class="q-back">前の質問</button>
+              </div>
+            </section>
+            <section class="q-result" id="result" hidden>
+              <h1 class="q-result-intro" tabindex="-1">あなたが心をひかれるのは…</h1>
+              <div class="q-flip-stage">
+                <div class="q-flipper">
+                  <button id="flip" class="q-face q-analysis" type="button">
+                    <span class="q-foil" aria-hidden="true"></span>
+                    <span class="q-glare" aria-hidden="true"></span>
+                    <span class="q-rim" aria-hidden="true"></span>
+                    <span class="q-analysis-kicker">回答から見えた好み</span>
+                    <strong class="q-analysis-title" id="summary"></strong>
+                    <span class="q-evidence" id="evidence"></span>
+                    <span class="q-reading">5つの答えをもとに、設定の下書きができました。どの項目も自由に書き換えられます。</span>
+                    <span class="q-flip-cta">めくって、設定を見る</span>
+                  </button>
+                </div>
+              </div>
+              <button class="minor" data-action="review">回答を見直す</button>
+              <a class="availability" href="../#preregister">事前登録は準備中です</a>
+            </section>
+            <div class="q-live" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <div class="quiz-tools" aria-label="質問の操作" role="group">
+        <p id="help">左右にスワイプして、心に響くカードをタップ。</p>
+        <div id="pager">
+          <button id="prev" aria-label="前の候補">←</button>
+          <span id="position"></span>
+          <button id="next" aria-label="次の候補">→</button>
+        </div>
         <button id="mode" type="button">一覧で見る</button>
+        <button id="blank" type="button">白紙からつくる</button>
       </div>
-      <progress max="5" value="1" aria-label="質問の進み具合"></progress>
-      <div id="jump" role="group" aria-label="見直す質問" hidden></div>
-      <h1 tabindex="-1"></h1>
-      <div id="choices" aria-live="polite"></div>
-      <div id="pager">
-        <button id="prev" aria-label="前の候補">←</button>
-        <span id="position"></span>
-        <button id="next" aria-label="次の候補">→</button>
-      </div>
-      <p class="hint" id="help">左右にスワイプして、心に響くカードをタップ。<br>答えから生まれた設定は、あとで自由に書き換えられます。</p>
-      <div class="row">
-        <button id="back">ひとつ戻る</button>
-        <button id="blank">白紙からつくる</button>
-      </div>
-    </section>
-    <section id="result" hidden>
-      <div class="glass">
-        <p class="kicker">回答から見えた好み</p>
-        <h1 tabindex="-1" id="summary"></h1>
-        <p>落ち込んだときの接し方と、心に残る愛情表現から見えてきた、あなたの好みです。</p>
-        <button class="action" id="flip">めくって、設定を見る</button>
-      </div>
-      <button class="minor" data-action="review">回答を見直す</button>
-    </section>
+    </div>
     <section id="profile" hidden>
       <div class="glass">
         <p class="kicker">パートナーカード</p>

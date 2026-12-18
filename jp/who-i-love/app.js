@@ -18,7 +18,14 @@
   const length = value => Array.from(value).length;
   let state = quiz.create();
   let screen = 'question', step = 0, choice = 0, list = false;
-  let gesture, swiped = false;
+  const deck = byId('choices');
+  const stage = document.querySelector('.q-screen');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let gesture, swiped = false, direction = 1, busy = false, timer;
+  let wheel = 0, lastWheel = -Infinity;
+  function updateHeight() { stage.style.setProperty('--app-height', window.innerHeight + 'px'); }
+  updateHeight();
+  window.addEventListener('resize', updateHeight);
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -44,6 +51,7 @@
     byId('more').querySelectorAll('.field').forEach(node => node.remove());
     byId('more').open = false;
     byId('summary').textContent = '';
+    byId('evidence').textContent = '';
     byId('choices').replaceChildren();
   }
 
@@ -79,11 +87,22 @@
 
   function show(next, focus = true) {
     generation++; // Ignore a clipboard/export result arriving after a screen change.
+    stopAnimation();
     screen = next;
+    document.body.dataset.screen = screen;
+    byId('who-i-love').hidden = !['question', 'result'].includes(screen);
+    document.querySelector('.quiz-tools').hidden = screen !== 'question';
+    document.querySelector('.q-live').textContent = '';
+    document.querySelector('.q-restart').hidden = screen !== 'result';
+    stage.classList.toggle('show-result', screen === 'result');
+    stage.scrollTop = 0;
     screens.forEach(id => { byId(id).hidden = id !== screen; });
     byId('notice').textContent = '';
     if (screen === 'question') renderQuestion();
-    if (screen === 'result') byId('summary').textContent = quiz.summary(state);
+    if (screen === 'result') {
+      byId('summary').textContent = quiz.summary(state).replace(/^あなたが心をひかれるのは、/, '');
+      byId('evidence').textContent = [2, 3].map(i => '「' + quiz.questions[i].options[state.answers[i]].text + '」').join(' ');
+    }
     if (screen === 'profile') renderProfile();
     if (screen === 'edit') renderEditor();
     persist();
@@ -118,78 +137,206 @@
         jump.append(select);
       });
     }
-    byId('question').querySelector('h1').textContent = quiz.questions[step].title;
-    byId('step').textContent = '質問 ' + (step + 1) + ' / ' + pages;
-    document.querySelector('progress').value = step + 1;
-    byId('back').hidden = step === 0 && !complete() && !Object.keys(state.edited).length;
-    byId('back').textContent = complete() || step === 0 ? '設定に戻る' : 'ひとつ戻る';
+    const heading = byId('question').querySelector('h1');
+    heading.textContent = quiz.questions[step].title;
+    heading.classList.toggle('three-lines', heading.textContent.split('\n').length === 3);
+    const progress = byId('step');
+    progress.setAttribute('aria-label', '全5問中の第' + (step + 1) + '問');
+    progress.replaceChildren();
+    quiz.questions.forEach((_, i) => {
+      const star = element('span', '✦', 'q-star' + (i < step ? ' is-done' : i === step ? ' is-current' : ''));
+      star.setAttribute('aria-hidden', 'true');
+      progress.append(star);
+    });
+    byId('back').disabled = step === 0 && !complete() && !Object.keys(state.edited).length;
+    byId('back').textContent = complete() || step === 0 ? '設定に戻る' : '前の質問';
     byId('blank').hidden = complete();
     renderChoices();
   }
 
   function renderChoices() {
-    const choices = byId('choices');
-    choices.replaceChildren();
-    choices.classList.toggle('list', list);
+    deck.replaceChildren();
+    deck.className = list ? 'list' : 'q-deck';
     byId('pager').hidden = list;
     byId('mode').textContent = list ? 'カードで見る' : '一覧で見る';
-    byId('position').textContent = (choice + 1) + ' / 4';
     byId('help').textContent = complete() ? '手書きの設定は、回答を変えても残ります。'
       : (list ? '心に響くひと言を選んでください。' : '左右にスワイプして、心に響くカードをタップ。') +
         '設定はあとで自由に書き換えられます。';
-    quiz.questions[step].options.forEach(({text}, index) => {
-      if (!list && choice !== index) return;
+    deck.setAttribute('aria-label', list ? '回答の一覧' : '左右にスワイプするか矢印キーでカードをめくり、手前のカードを選んでください。');
+    if (!list) deck.append(element('div', '', 'q-floor'));
+    quiz.questions[step].options.forEach(({text, detail}, index) => {
       const option = element('button', '');
-      const selected = state.answers[step] === index;
-      option.setAttribute('aria-pressed', String(selected));
-      option.append(element('b', 'ABCD'[index]), element('span', text),
-        element('small', selected ? '選択中' : 'この答えを選ぶ'));
-      option.addEventListener('click', event => {
-        if (event.detail && swiped) return;
+      option.setAttribute('aria-pressed', String(state.answers[step] === index));
+      if (list) {
+        const caption = element('span', text);
+        caption.append(element('small', detail));
+        option.append(element('b', 'ABCD'[index]), caption);
+      } else {
+        option.className = 'q-card';
+        const body = element('div', '', 'q-text');
+        body.append(element('h3', text.replace(/([？！]) /, '$1\n'), 'q-answer'), element('p', detail, 'q-detail'));
+        const end = element('div', '', 'q-card-end');
+        end.append(element('span', '選ぶ', 'q-select'));
+        option.append(body, end);
+      }
+      option.onclick = event => {
+        if (busy || (event.detail && swiped) || (!list && index !== choice)) return;
         const reviewing = complete();
-        quiz.answer(state, step, index);
-        if (reviewing) show('edit');
-        else if (complete()) show('result');
-        else {
-          step = Math.min(step + 1, state.answers.indexOf(null));
-          show('question');
+        function accept() {
+          quiz.answer(state, step, index);
+          if (reviewing) show('edit');
+          else if (complete()) show('result');
+          else {
+            step = Math.min(step + 1, state.answers.indexOf(null));
+            show('question');
+            if (!list) deck.classList.add('q-enter');
+          }
         }
-      });
-      choices.append(option);
+        if (list) accept();
+        else animate('q-picking', 250, accept);
+      };
+      deck.append(option);
     });
+    if (!list) paint();
   }
 
-  function turn(direction) {
-    choice = (choice + direction + 4) % 4;
-    renderChoices();
+  // Same four physical layers, rotations, lift and reveal curves as who-i-love/app.js.
+  const wrap = value => (value + 4) % 4;
+  const mix = (from, to, progress) => from + (to - from) * progress;
+  function paint(progress = 0, dx = 0) {
+    const layers = [
+      {x:0, y:0, ry:-7, rz:-3, scale:1},
+      {x:19 * direction, y:25, ry:-2, rz:5 * direction, scale:.95},
+      {x:-13 * direction, y:40, ry:3, rz:-5 * direction, scale:.9},
+      {x:2, y:51, ry:0, rz:2, scale:.86}
+    ];
+    deck.querySelectorAll('.q-card').forEach((card, index) => {
+      const rank = wrap((index - choice) * direction);
+      const front = rank === 0;
+      card.dataset.active = String(front);
+      card.tabIndex = front ? 0 : -1;
+      card.setAttribute('aria-hidden', String(!front));
+      const style = card.style;
+      style.zIndex = String(8 - rank);
+      const pose = {...layers[rank]};
+      if (front) {
+        pose.x = dx;
+        pose.y = -Math.min(23, Math.abs(dx) * .055);
+        pose.rz += dx / 22;
+        pose.ry += dx / 40;
+        pose.scale -= progress * .025;
+        style.opacity = String(1 - Math.max(0, progress - .55) / .45);
+        style.filter = 'brightness(1)';
+        style.setProperty('--reveal', '1');
+      } else {
+        for (const key of Object.keys(pose)) pose[key] = mix(pose[key], layers[rank - 1][key], progress);
+        style.opacity = rank === 3 ? String(progress) : '1';
+        style.filter = 'brightness(' + mix(.79 + .03 * (3 - rank), rank === 1 ? 1 : .85, progress) + ')';
+        style.setProperty('--reveal', rank === 1 ? String(progress) : '0');
+      }
+      style.transform = 'translateX(calc(-50% + ' + pose.x + 'px)) translateY(' + pose.y + 'px)' +
+        ' rotateX(5deg) rotateY(' + pose.ry + 'deg) rotateZ(' + pose.rz + 'deg) scale(' + pose.scale + ')';
+    });
+    byId('position').textContent = (choice + 1) + ' / 4';
   }
+
+  function stopAnimation() {
+    clearTimeout(timer);
+    busy = false;
+    gesture = null;
+    direction = 1;
+    deck.classList.remove('q-picking', 'q-returning', 'q-settling', 'q-enter');
+    document.querySelector('.q-flip-stage').classList.remove('is-revealed');
+  }
+
+  function animate(className, delay, done, move) {
+    busy = true;
+    deck.classList.remove('q-enter');
+    if (move) void deck.offsetWidth;
+    deck.classList.add(className);
+    if (move) move();
+    const finish = () => {
+      stopAnimation();
+      done();
+    };
+    if (reduce.matches) finish();
+    else timer = setTimeout(finish, delay);
+  }
+
+  function turn(dir, dragged = false) {
+    if (busy || list || screen !== 'question') return;
+    const focus = deck.contains(document.activeElement);
+    if (focus) document.activeElement.blur();
+    direction = dir;
+    if (!dragged) paint();
+    animate('q-settling', 440, () => {
+      choice = wrap(choice + dir);
+      paint();
+      document.querySelector('.q-live').textContent = quiz.questions[step].options[choice].text;
+      if (focus) deck.querySelector('[data-active=true]').focus({preventScroll:true});
+    }, () => paint(1, -dir * deck.clientWidth * 1.18));
+  }
+
   byId('prev').onclick = () => turn(-1);
   byId('next').onclick = () => turn(1);
-  byId('mode').onclick = () => { list = !list; renderChoices(); persist(); };
-  byId('choices').onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    // Only suppress the click generated by this swipe. A new tap is immediately valid.
+  byId('mode').onclick = () => { list = !list; show('question'); };
+  deck.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || busy) return;
     swiped = false;
     if (list) return;
-    gesture = {x: event.clientX, y: event.clientY, id: event.pointerId};
-    event.target.setPointerCapture(event.pointerId);
+    deck.classList.remove('q-enter');
+    gesture = {x:event.clientX, y:event.clientY, id:event.pointerId,
+      lastX:event.clientX, lastTime:performance.now(), velocity:0};
   };
-  byId('choices').onpointercancel = () => { gesture = null; };
-  byId('choices').onpointerup = event => {
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
-    gesture = null;
-    if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy)) {
-      swiped = true;
-      turn(dx < 0 ? 1 : -1);
+  deck.onpointermove = event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    if (!swiped && Math.abs(event.clientY - gesture.y) > Math.max(16, Math.abs(dx) * 1.35)) {
+      gesture = null;
+      return;
     }
+    if (!swiped && Math.abs(dx) <= 6) return;
+    if (!swiped) deck.setPointerCapture(event.pointerId);
+    swiped = true;
+    const now = performance.now();
+    gesture.velocity = (event.clientX - gesture.lastX) / Math.max(1, now - gesture.lastTime);
+    gesture.lastX = event.clientX;
+    gesture.lastTime = now;
+    direction = dx <= 0 ? 1 : -1;
+    paint(Math.min(.92, Math.abs(dx) / (deck.clientWidth * .73)), dx);
   };
+  function finishGesture(event) {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const speed = performance.now() - gesture.lastTime < 120 ? Math.abs(gesture.velocity) : 0;
+    gesture = null;
+    if (!swiped) return;
+    if (event.type === 'pointerup' && (Math.abs(dx) > Math.max(30, deck.clientWidth * .1) ||
+        (Math.abs(dx) > 18 && speed > .4))) turn(dx < 0 ? 1 : -1, true);
+    else animate('q-returning', 270, () => paint(), () => paint());
+  }
+  deck.onpointerup = deck.onpointercancel = finishGesture;
+  deck.onlostpointercapture = event => {
+    // On touch, the original child loses implicit capture when the deck takes over.
+    if (event.target === deck) finishGesture(event);
+  };
+  deck.addEventListener('wheel', event => {
+    if (list || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    if (busy || performance.now() - lastWheel < 600) return;
+    wheel += event.deltaX;
+    if (Math.abs(wheel) > 28) {
+      turn(wheel > 0 ? 1 : -1);
+      wheel = 0;
+      lastWheel = performance.now();
+    }
+  }, {passive:false});
   document.addEventListener('keydown', event => {
     if (screen !== 'question' || list || event.metaKey || event.altKey || event.ctrlKey) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
+      deck.querySelector('[data-active=true]').focus({preventScroll:true});
       turn(event.key === 'ArrowRight' ? 1 : -1);
-      byId('choices').firstChild.focus({preventScroll: true});
     }
   });
   byId('back').onclick = () => {
@@ -197,7 +344,13 @@
     else { step--; show('question'); }
   };
   byId('blank').onclick = () => restart(true);
-  byId('flip').onclick = () => show('profile');
+  byId('flip').onclick = () => {
+    if (busy) return;
+    if (reduce.matches) return show('profile');
+    busy = true;
+    document.querySelector('.q-flip-stage').classList.add('is-revealed');
+    timer = setTimeout(() => show('profile'), 400);
+  };
   document.querySelectorAll('[data-action="edit"]').forEach(button => {
     button.onclick = () => show('edit');
   });

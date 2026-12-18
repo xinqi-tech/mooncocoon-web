@@ -9,8 +9,8 @@ const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
 
-async function fixture(t, browser, width) {
-  const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, reducedMotion:'reduce'});
+async function fixture(t, browser, width, touch = false) {
+  const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
   t.after(() => context.close());
   const errors = [];
   const page = await context.newPage();
@@ -21,8 +21,8 @@ async function fixture(t, browser, width) {
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
     if (url.origin !== origin || request.method() !== 'GET' ||
-        !/^\/(jp(\/|$)|region\.js|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
-        !['', '?utm_source=sample'].includes(url.search)) {
+        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/)|region\.js|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
+        !['', '?utm_source=sample', '?v=20261120-fit'].includes(url.search)) {
       errors.push('Unexpected request');
       return route.abort();
     }
@@ -65,19 +65,29 @@ for (const engine of [chromium, webkit]) {
       await page.click('.intro .action');
       await page.waitForSelector('#choices button');
       assert.equal(page.url(), quiz);
-      const box = await page.locator('#choices button').boundingBox();
+      const front = page.locator('#choices button[data-active=true]');
+      assert.equal(await page.locator('#step .q-star').count(), 5);
+      assert.equal(await page.locator('#choices button').count(), 4);
+      assert.equal(await page.locator('#choices button[aria-hidden=true]').count(), 3);
+      assert.equal(await page.locator('#choices .q-detail').count(), 4);
+      assert.match(await front.innerText(), /地図/);
+      const box = await front.boundingBox();
       await page.mouse.move(box.x + box.width * .75, box.y + 70);
       await page.mouse.down();
       await page.mouse.move(box.x + box.width * .25, box.y + 70, {steps:5});
       await page.mouse.up();
-      assert.match(await page.innerText('#choices'), /探検/);
+      assert.match(await front.innerText(), /探検/);
+      assert.equal(await page.getAttribute('#step', 'aria-label'), '全5問中の第1問');
       await page.keyboard.press('ArrowLeft');
+      assert.match(await front.innerText(), /地図/);
       await page.keyboard.press('ArrowRight');
-      assert.match(await page.innerText('#choices'), /探検/);
+      assert.match(await front.innerText(), /探検/);
       await page.keyboard.press('Enter');
+      assert.equal(await page.getAttribute('#step', 'aria-label'), '全5問中の第2問');
       await page.click('#back');
-      assert.match(await page.innerText('#choices'), /探検/);
+      assert.match(await front.innerText(), /探検/);
       await page.click('#mode');
+      assert.equal(await page.locator('#choices.list button').count(), 4);
       for (const i of [1,2,0,3,1]) await page.locator('#choices button').nth(i).click();
       assert.match(await page.innerText('#summary'), /覚えている人/);
       await page.click('#flip');
@@ -159,3 +169,34 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 }
+
+test('touching card text can drag the stack, spring back and select without advancing on swipe', async t => {
+  const browser = await chromium.launch();
+  try {
+    const page = await fixture(t, browser, 390, true);
+    await page.goto(quiz);
+    const front = page.locator('.q-card[data-active=true]');
+    const client = await page.context().newCDPSession(page);
+    const touch = (type,x,y) => client.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]
+    });
+    for (const [dx, expected] of [[-10, /地図/], [-120, /探検/], [120, /地図/]]) {
+      const box = await front.locator('.q-detail').boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await touch('touchStart', x, y);
+      await touch('touchMove', x + dx / 2, y);
+      await touch('touchMove', x + dx, y);
+      if (Math.abs(dx) > 30) {
+        const dragged = await front.boundingBox();
+        assert.ok(Math.abs(dragged.x + dragged.width / 2 - 195) > 60);
+      }
+      await touch('touchEnd');
+      await page.waitForFunction(() => !document.querySelector('.q-settling, .q-returning'));
+      assert.match(await front.innerText(), expected);
+      assert.equal(await page.getAttribute('#step', 'aria-label'), '全5問中の第1問');
+    }
+    await front.tap();
+    await page.waitForSelector('#step .is-done');
+    assert.equal(await page.getAttribute('#step', 'aria-label'), '全5問中の第2問');
+  } finally { await browser.close(); }
+});
