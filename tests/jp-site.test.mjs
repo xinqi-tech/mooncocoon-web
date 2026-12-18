@@ -135,6 +135,54 @@ test("商品ページはスクロール時にホームと同じ上部マスク�
   assert.equal(classes.has("scrolled"), true);
 });
 
+test("日本首页保留原版 PV、三个功能分组、十二项日语说明与全部视频和封面", async () => {
+  const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
+  const jpRoot = new URL("../jp/", import.meta.url);
+  const modules = html => {
+    const data = html.match(/const moduleData\s*=\s*(\[[\s\S]*?\])\s*;/);
+    assert.ok(data, "Missing feature data");
+    return JSON.parse(data[1]);
+  };
+  const original = modules(domestic);
+  const localized = modules(home);
+  assert.equal(localized.length, 3);
+  assert.equal(localized.length, original.length);
+  const clips = new Set();
+  for (const [i, group] of localized.entries()) {
+    const reference = original[i];
+    assert.equal(group.subs.length, 4);
+    assert.equal(new Set(group.subs).size, 4);
+    assert.equal(group.descs.length, 4);
+    assert.equal(group.captions.length, 4);
+    assert.deepEqual(group.videos, reference.videos.map(row => row.map(file => "../" + file)));
+    for (const [j, videos] of group.videos.entries()) {
+      assert.ok(group.subs[j].trim());
+      assert.match(group.descs[j], /[ぁ-んァ-ヶ]/);
+      assert.equal(group.descs[j].trim().split("\n").length, 3);
+      assert.equal(group.captions[j].length, videos.length);
+      assert.ok(group.captions[j].every(label => label.trim()));
+      for (const src of videos) {
+        clips.add(src);
+        for (const file of [src, src.replace(/\.mp4$/, ".jpg")]) {
+          assert.ok((await stat(new URL(file, jpRoot))).size > 0, file);
+        }
+      }
+    }
+  }
+  assert.equal(clips.size, 27);
+
+  const pv = html => html.match(/id="pvVideo"[^>]*>\s*(<video\b[^>]+>)/)?.[1] || "";
+  assert.match(pv(home), /\bcontrols\b/);
+  assert.match(pv(home), /\bplaysinline\b/);
+  for (const attr of ["src", "data-desktop-src", "poster"]) {
+    const path = html => pv(html).match(new RegExp('\\s' + attr + '="([^"?]+)'))?.[1];
+    const file = path(home);
+    assert.equal(file, "../" + path(domestic), attr);
+    assert.ok((await stat(new URL(file, jpRoot))).size > 0, file);
+  }
+});
+
 test("国内站不链接日本站，日本 App 与商品提醒入口分开", async () => {
   const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
@@ -152,7 +200,7 @@ test("国内站不链接日本站，日本 App 与商品提醒入口分开", asy
   assert.match(home, /href="\.\.\/jp\/who-i-love\/"/);
   assert.match(home, /href="\.\.\/jp\/who-i-love\/#blank"/);
   assert.match(home, /href="\.\.\/redeem\/\?region=jp"/);
-  assert.doesNotMatch(home, /公式設定|product\/index|data-waitlist|<form|<video|class="loader"|douyin\.com|instagram\.com|x\.com\//);
+  assert.doesNotMatch(home, /公式設定|product\/index|data-waitlist|<form|reservation\.js|data-reservation-entry|\/api\/reservation-gift|class="loader"|douyin\.com|instagram\.com|x\.com\//);
   for (const pathname of ["/jp", "/jp/", "/jp/index.html"]) {
     for (const [, link] of home.matchAll(/(?:src|href)="(\.\.[^"]+)"/g)) {
       const url = new URL(link, "https://www.lunakoru.com" + pathname);

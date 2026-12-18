@@ -3,7 +3,6 @@
  */
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
@@ -20,18 +19,23 @@ async function fixture(t, browser, width, touch = false) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.protocol === 'blob:') return route.continue();
+    const campaign = /^\/jp\/?$/.test(url.pathname) && url.search === '?utm_source=sample';
+    const versioned = /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname) &&
+      /^\?v=[a-zA-Z0-9._-]+$/.test(url.search);
     if (url.origin !== origin || request.method() !== 'GET' ||
-        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|region\.js|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
-        !['', '?utm_source=sample', '?v=20261120-fit'].includes(url.search)) {
+        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|(?:region\.js|title-plates\.js|app-ui\.css)$|videos\/[\w/-]+\.(?:jpg|mp4)$|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
+        (url.search && !campaign && !versioned)) {
       errors.push('Unexpected request');
       return route.abort();
     }
     let path = url.pathname;
+    // Exercise the carousel DOM without buffering the full video collection.
+    // jp-site.test.mjs independently checks every source and matching poster on disk.
+    if (path.endsWith('.mp4')) return route.fulfill({status:204});
     if (path === '/jp' || path === '/jp/who-i-love') path += '/';
     if (path.endsWith('/')) path += 'index.html';
     const file = join(__dirname, '..', path);
     try {
-      await readFile(file);
       await route.fulfill({path:file});
     } catch {
       errors.push('Missing asset ' + path);
@@ -46,6 +50,44 @@ async function fixture(t, browser, width, touch = false) {
 }
 
 for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' Japanese feature tabs, original clips and desktop PV', async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 1240);
+      await page.goto(origin + '/jp/');
+      assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv\.mp4(?:\?|$)/);
+      const groups = page.locator('#modules .module');
+      assert.equal(await groups.count(), 3);
+      const sources = new Set();
+      for (const group of await groups.all()) {
+        await group.scrollIntoViewIfNeeded();
+        const buttons = group.locator('button.sub-tab');
+        assert.equal(await buttons.count(), 4);
+        const center = group.locator('.video-card.center video');
+        await center.waitFor({state:'visible'});
+        for (const button of await buttons.all()) {
+          await button.click();
+          assert.equal((await group.locator('.tab-detail-title').textContent()).trim(), (await button.textContent()).trim());
+          assert.match(await group.locator('.tab-detail-desc').innerText(), /[ぁ-んァ-ヶ]/);
+          const selected = await center.getAttribute('src');
+          assert.match(selected, /\/videos\/.+\.mp4$/);
+          assert.equal(await center.getAttribute('poster'), selected.replace(/\.mp4$/, '.jpg'));
+          assert.ok((await group.locator('.video-caption').textContent()).trim());
+          for (const src of await group.locator('.video-card video').evaluateAll(videos => videos.map(v => v.src))) {
+            sources.add(src);
+          }
+        }
+      }
+      assert.equal(sources.size, 27);
+      const first = groups.first();
+      await first.locator('button.sub-tab').first().click();
+      const side = first.locator('.video-card.side video').first();
+      const next = await side.getAttribute('src');
+      await first.locator('.video-card.side').first().click();
+      assert.equal(await first.locator('.video-card.center video').getAttribute('src'), next);
+    } finally { await browser.close(); }
+  });
+
   test(engine.name() + ' Japanese home, responsive composition and store readiness', async t => {
     const browser = await engine.launch();
     try {
@@ -53,16 +95,28 @@ for (const engine of [chromium, webkit]) {
       await page.goto(origin + '/jp?utm_source=sample#preregister');
       await page.waitForURL(origin + '/jp/?utm_source=sample#preregister');
       assert.match(await page.innerText('#preregister'), /準備中/);
-      assert.equal(await page.locator('form,video').count(), 0);
+      assert.equal(await page.locator('form').count(), 0);
+      assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv_720\.mp4(?:\?|$)/);
+      assert.equal(await page.getAttribute('.intro .action[href$="/who-i-love/"]','href'), '../jp/who-i-love/');
+      assert.equal(await page.getAttribute('.blank','href'), '../jp/who-i-love/#blank');
+      assert.ok(await page.isVisible('#hero a[href="#preregister"]'));
+      assert.ok(await page.isVisible('#faq'));
       for (const width of [320,390,430,768,1240]) {
         await page.setViewportSize({width,height:844});
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        assert.ok(await page.locator('.wordmark img').evaluate(img => img.naturalWidth > 0));
-        assert.ok(await page.locator('.intro .action').evaluate(btn => btn.offsetTop + btn.offsetHeight < innerHeight));
+        assert.ok(await page.locator('.wordmark img').first().evaluate(img => img.naturalWidth > 0));
+        assert.ok(await page.locator('.nav').evaluate(nav => {
+          const logo = nav.querySelector('.wordmark').getBoundingClientRect();
+          const sound = nav.querySelector('.bgm-toggle').getBoundingClientRect();
+          return logo.height <= 46 && Math.abs(logo.top - sound.top) < 3;
+        }), 'single-line brand and sound controls at ' + width);
+        for (const link of ['.intro .action[href$="/who-i-love/"]','#hero a[href="#preregister"]']) {
+          assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
+        }
       }
       await page.click('label[for=shy]');
       assert.match(await page.innerText('blockquote:visible'), /会いたかった/);
-      await page.click('.intro .action');
+      await page.click('.intro .action[href$="/who-i-love/"]');
       await page.waitForSelector('#choices button');
       assert.equal(page.url(), quiz);
       const front = page.locator('#choices button[data-active=true]');

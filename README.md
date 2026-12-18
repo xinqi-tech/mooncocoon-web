@@ -16,7 +16,8 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 
 在仓库根目录运行 `python3 preview_server.py --port 8769`，访问[日站](http://127.0.0.1:8769/jp/)或[五题测评](http://127.0.0.1:8769/jp/who-i-love/)。这个预览只新增日本活动静态文件的访问权限。商品、其他区域和兑换仍按各自入口验证。无需启用短信测试模式。
 
-- 日本首页复用地区、音乐和日站样式，保留日文兑换帮助链接。日本商店未核实，首页与活动页均展示准备中。后续变更时同步核对两处文案和 FAQ。商品邮件与国内预约都独立运行。
+- 日区首页首屏提供恋爱测评、空白创建和预约说明。日本商店链接待核实，预约区仍显示准备中。保留地区切换、背景音乐、三种口吻示例、FAQ 和日文兑换入口。商品邮件与国内预约都独立运行。
+- `#pv` 沿用中文首页双清晰度 PV。`#modules` 的日文说明、12 个标签、27 段视频和封面与中文站按顺序对应，复用原版视频，片内界面与音轨保持原样。视频区进入视口后静音预览当前片段，支持点选、滑动和切换声音。原站视频更新时同步核对两份 `moduleData`。
 - 翻卡时按中文原版匹配 13 位人物，使用原立绘、日文介绍与台词。「カードを保存」导出人物图，不含 App 导入码或个人设定。选 A／C／A／A／B 可对照江叙。
 - 「自由に編集する」打开 `jp/who-i-love/model.js` 根据五题生成的可改写设定，姓名等由用户自填。原始答案、手改标记和当前进度只存在本标签页的会话草稿中。导出不上传。私人图不含二维码，邀请图只使用固定的日语问卷链接和答题短评。中文页继续独立运行。
 - 定向检查用 `node --test tests/jp-*.test.mjs tests/region-selector.test.mjs` 和 `python3 -B -m unittest discover -s tests -p 'test_preview_server.py'`。浏览器测试需要 Playwright 及其 Chromium、WebKit 运行时，用 `node --test tests/jp-creation.browser.cjs` 和 `node --test --test-name-pattern='Regional home and product' tests/redeem.browser.cjs`。两组浏览器测试都拦截请求，使用本地静态文件。

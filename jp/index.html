@@ -13,7 +13,7 @@
     }
   </script>
   <title>LunaKoru 日本公式サイト｜あなただけのAIパートナーをつくろう</title>
-  <meta name="description" content="5つの質問から、あなたの理想のAIパートナーを一枚のカードに。性格も話し方も、自由に書き換えて保存できます。">
+  <meta name="description" content="あなたの言葉で、理想のAIパートナーを。紹介映像や機能、事前登録情報をチェック。5つの質問であなたの心をひく人に出会えます。">
   <link rel="canonical" href="https://www.lunakoru.com/jp/">
   <link rel="alternate" hreflang="ja" href="https://www.lunakoru.com/jp/">
   <meta property="og:locale" content="ja_JP">
@@ -25,19 +25,24 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../images/app-logo.jpg">
   <link rel="stylesheet" href="../jp/styles.css">
+  <link rel="preload" href="../images/banner_bg.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="../app-ui.css">
   <link rel="stylesheet" href="../jp/creator.css">
+  <script defer src="../title-plates.js"></script>
   <script defer src="../region.js"></script>
   <script defer src="../jp/site.js"></script>
 </head>
-<body class="creation">
+<body class="creation home">
   <a class="skip-link" href="#hero">本文へ移動</a>
-  <header>
+  <header id="site-header">
     <nav class="nav" aria-label="メインメニュー">
-      <a class="wordmark" href="#hero"><img src="../jp/assets/brand-logo.png" alt="LunaKoru"></a>
+      <a class="wordmark" href="#hero"><img src="../images/app-logo.jpg" alt="">LunaKoru</a>
       <div class="nav-links">
-        <a href="#modules">アプリ紹介</a>
-        <a href="#preregister">事前登録情報</a>
-        <a href="#faq">よくある質問</a>
+        <a href="#pv">PV</a>
+        <a href="#modules">機能紹介</a>
+        <a href="../jp/who-i-love/">恋愛診断</a>
+        <a href="#preregister">事前登録</a>
+        <a href="#faq">FAQ</a>
       </div>
       <div class="region-switcher" data-region-switcher>
         <button type="button" data-region-button aria-haspopup="true" aria-expanded="false">日本語</button>
@@ -52,12 +57,78 @@
   </header>
   <main>
     <section id="hero" aria-labelledby="main-title">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <img class="hero-logo" src="../jp/assets/brand-logo.png" alt="LunaKoru">
+        <h1 id="main-title">想いは、次元を越えて。</h1>
+        <p>ふたりだけの記憶が、<span>少しずつ物語になっていく。</span></p>
+      </div>
       <div class="intro">
-        <h1 id="main-title">あなただけの<br>AIパートナーを<span>。</span></h1>
-        <p>どんなふうに「おかえり」と言ってほしい？<br>5つの質問で、あなたが思い描く相手を<br>一枚のカードに。</p>
-        <a class="action" href="../jp/who-i-love/">5つの質問でカードをつくる<span aria-hidden="true">→</span></a>
+        <h2>あなたの心をひくのは、どんな人？</h2>
+        <p>5つの質問で、あなただけの<span>AIパートナーを一枚のカードに。</span></p>
+        <div class="entry-links">
+          <a class="action" href="../jp/who-i-love/">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
+          <a class="secondary availability" href="#preregister">事前登録について</a>
+        </div>
         <a class="blank" href="../jp/who-i-love/#blank">白紙からつくる</a>
-        <a class="availability" href="#preregister">日本版の事前登録は準備中です</a>
+      </div>
+      <a class="scroll-hint" href="#pv" aria-label="紹介映像を見る"><img src="../images/app-ui/down.png" alt=""></a>
+    </section>
+    <section id="pv" aria-labelledby="pvHeading">
+      <h2 id="pvHeading" class="pv-title"><span class="pv-title-name">LunaKoru</span><span class="pv-title-intro">の世界へ</span></h2>
+      <div class="hero-video" id="pvVideo">
+        <video controls playsinline webkit-playsinline preload="none" aria-label="LunaKoru 紹介映像（中国語版）"
+               poster="../images/pv_poster.jpg?v=20261026-new2" src="../videos/pv_720.mp4?v=20261026-new2" data-desktop-src="../videos/pv.mp4?v=20261026-new2"></video>
+        <span class="frame-corner" aria-hidden="true"><img src="../images/light.png" alt=""></span>
+      </div>
+      <p>紹介映像と機能紹介の動画は中国語版です。</p>
+    </section>
+    <section class="modules" id="modules" aria-label="機能紹介">
+      <section class="module" data-module="0" aria-labelledby="feature-0">
+        <div class="module-content">
+          <h2 id="feature-0" class="module-title"><span><span class="initial">あなた</span>だけの出会いを</span></h2>
+          <div class="module-row">
+            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
+            <div class="tab-detail" aria-live="polite">
+              <h3 class="tab-detail-title">パートナー設定</h3>
+              <p class="tab-detail-desc">どんな人と出会いたいか、自由に描いて<br>性格や生い立ちも、あなたの言葉で<br>一から書いても、AIと一緒に考えても</p>
+            </div>
+          </div>
+          <div class="tab-video-wrap"></div>
+        </div>
+      </section>
+      <section class="module" data-module="1" aria-labelledby="feature-1">
+        <div class="module-content">
+          <h2 id="feature-1" class="module-title"><span><span class="initial">そば</span>にいるほど、わかり合える</span></h2>
+          <div class="module-row">
+            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
+            <div class="tab-detail" aria-live="polite">
+              <h3 class="tab-detail-title">ふたりの記憶</h3>
+              <p class="tab-detail-desc">何気ない会話から、あなたのことを少しずつ覚えていきます<br>ふたりの記憶は、読み返したり書き直したりできます<br>前に話した人や出来事が、また話題にのぼることも</p>
+            </div>
+          </div>
+          <div class="tab-video-wrap"></div>
+        </div>
+      </section>
+      <section class="module" data-module="2" aria-labelledby="feature-2">
+        <div class="module-content">
+          <h2 id="feature-2" class="module-title"><span><span class="initial">画面</span>を越えて、ふたりで</span></h2>
+          <div class="module-row">
+            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
+            <div class="tab-detail" aria-live="polite">
+              <h3 class="tab-detail-title">スキル</h3>
+              <p class="tab-detail-desc">遊び相手にも、暮らしのちょっとした助っ人にも<br>気に入ったスキルを選んで、会話で使えます<br>ふたりの楽しみ方を、ひとつずつ増やして</p>
+            </div>
+          </div>
+          <div class="tab-video-wrap"></div>
+        </div>
+      </section>
+    </section>
+    <section class="story" id="preregister">
+      <div class="registration-info">
+        <h2>日本版の事前登録について</h2>
+        <p>iOS版・Android版ともに、事前登録は準備中です。<br>受付を開始したら、こちらでお知らせします。</p>
+        <a class="action" href="../jp/who-i-love/">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
       </div>
       <div class="sample">
         <fieldset>
@@ -78,23 +149,10 @@
         </fieldset>
       </div>
     </section>
-    <section class="story" id="modules">
-      <h2>LunaKoruでできること</h2>
-      <dl>
-        <div><dt>性格と話し方</dt><dd>いつもは無口で、好きな話になるとおしゃべりに。そんな一面も、自分の言葉で設定できます。</dd></div>
-        <div><dt>見た目と声</dt><dd>アプリでは顔立ちや服装を自分好みに。声を聴き比べながら、思い描いた雰囲気に近づけられます。</dd></div>
-        <div><dt>ふたりの記憶</dt><dd>何気ない会話や、ふたりで決めた約束。アプリに残った記憶は、あとから見直したり、編集・削除したりできます。</dd></div>
-      </dl>
-    </section>
-    <section class="story" id="preregister">
-      <h2>日本版の事前登録について</h2>
-      <p>iOS版・Android版ともに、事前登録は準備中です。<br>受付を開始したら、こちらでお知らせします。</p>
-      <a class="action" href="../jp/who-i-love/">今すぐカードをつくる<span aria-hidden="true">→</span></a>
-    </section>
     <section class="story" id="faq">
       <h2>よくある質問</h2>
       <details><summary>決まったキャラクターから選ぶのですか？</summary>
-        <p>一から自由につくれます。質問に答えると、設定の下書きができます。どの項目も書き換えられます。白紙から始めることもできます。</p></details>
+        <p>自分で一からつくれます。診断で出会う相手はあくまで一例です。名前も見た目も性格も、すべて自分で決められます。</p></details>
       <details><summary>カードをつくると事前登録も完了しますか？</summary>
         <p>カードの作成と事前登録は別のお手続きです。カードは登録なしで作成・保存できます。</p></details>
       <details><summary>カードをアプリで使えますか？</summary>
@@ -109,5 +167,271 @@
     <a href="../account-deletion/" lang="ja">アカウント削除（英語）</a>
     <a href="#hero">ページ上部へ ↑</a>
   </footer>
+  <script>
+  // Same clip order as the original site. Only the selected feature loads video.
+  const moduleData = [
+    {
+      "subs": ["パートナー設定", "見た目", "声と話し方", "部屋づくり"],
+      "descs": [
+        "どんな人と出会いたいか、自由に描いて\n性格や生い立ちも、あなたの言葉で\n一から書いても、AIと一緒に考えても",
+        "髪型もメイクも、服の組み合わせも自由に\n目元や輪郭、体つきまで細かく調整\n服に絵を描いて、自分だけの一着に",
+        "声を聴き比べて、好きな声を選べます\nうれしいときも、ちょっと照れたときも、声に気持ちがにじみます\n話すほどに、耳になじむ彼の声",
+        "好きな景色や雰囲気を選んで\n部屋のレイアウトも自分好みに\n会うたびにほっとする、ふたりの居場所に"
+      ],
+      "videos": [
+        [
+          "../videos/01_persona_setup/user_initial_setup.mp4",
+          "../videos/01_persona_setup/boyfriend_style_selection.mp4",
+          "../videos/01_persona_setup/persona_manual_ai_voice.mp4",
+          "../videos/01_persona_setup/persona_extension_slots.mp4"
+        ],
+        [
+          "../videos/02_appearance_customization/appearance_hair_color.mp4",
+          "../videos/02_appearance_customization/appearance_facial_detail.mp4",
+          "../videos/02_appearance_customization/appearance_body_adjust.mp4",
+          "../videos/02_appearance_customization/clothing_doodle.mp4"
+        ],
+        ["../videos/07_voice_customization/voice_emotion_tts.mp4"],
+        ["../videos/10_custom_environment/custom_environment.mp4"]
+      ],
+      "captions": [
+        ["初期設定", "タイプを選ぶ", "プロフィールを編集", "設定を追加する"],
+        ["髪色を変える", "顔立ちを調整", "体型を調整", "服に絵を描く"],
+        ["気持ちが伝わる声"],
+        ["部屋づくり"]
+      ]
+    },
+    {
+      "subs": ["ふたりの記憶", "彼の暮らし", "心の動き", "そばにいる時間"],
+      "descs": [
+        "何気ない会話から、あなたのことを少しずつ覚えていきます\nふたりの記憶は、読み返したり書き直したりできます\n前に話した人や出来事が、また話題にのぼることも",
+        "彼の予定をのぞいたり、旅立ちを見送ったり\n帰ってきたら、旅の話やおみやげを楽しみに\n旅の思い出は、一冊の旅日記に",
+        "同じ「おはよう」でも、その日の気分が伝わります\nふたりの会話や日々の出来事で、彼の気持ちも変わります\nさっきとは少し違う返事に、気づくかもしれません",
+        "眠る前のひとときも、何かに集中したいときも\n今の気分に合う過ごし方を選べます\n無理に話さなくても、ただ一緒に"
+      ],
+      "videos": [
+        ["../videos/08_exclusive_memory/memory_function_20261022.mp4"],
+        [
+          "../videos/04_boyfriend_daily/boyfriend_diary.mp4",
+          "../videos/04_boyfriend_daily/boyfriend_schedule.mp4",
+          "../videos/04_boyfriend_daily/boyfriend_schedule_2.mp4",
+          "../videos/04_boyfriend_daily/schedule_planning.mp4",
+          "../videos/04_boyfriend_daily/travel_journal.mp4"
+        ],
+        ["../videos/09_emotion_feedback/emotion_feedback.mp4"],
+        ["../videos/11_companion_mode/companion_mode.mp4"]
+      ],
+      "captions": [
+        ["記憶を編集"],
+        ["日記", "スケジュール", "ほかの予定を見る", "予定を立てる", "旅と旅日記"],
+        ["気持ちが表れる返事"],
+        ["そばにいる時間"]
+      ]
+    },
+    {
+      "subs": ["スキル", "ドリームシアター", "ふれあい", "一緒に聴く"],
+      "descs": [
+        "遊び相手にも、暮らしのちょっとした助っ人にも\n気に入ったスキルを選んで、会話で使えます\nふたりの楽しみ方を、ひとつずつ増やして",
+        "好きな物語を選んで、彼と一緒にその世界へ\nあなたの言葉や選択で、物語が動きます\nいつもとは違う彼に出会えるかも",
+        "メッセージや声、写真で今を共有\n目の前のものを撮って、彼にプレゼント\n画面にそっとふれて、彼の反応を楽しんで",
+        "今、聴きたい一曲を選んで\n流れる音楽に耳を傾けながら、おしゃべり\n好きなフレーズも、ふたりの話題に"
+      ],
+      "videos": [
+        ["../videos/06_skill_system/skill_market_install.mp4", "../videos/06_skill_system/skill_chat_emoji.mp4"],
+        ["../videos/05_dream_theater/story_list_20261022.mp4", "../videos/05_dream_theater/theater_resume.mp4"],
+        [
+          "../videos/03_intimate_interaction/chat_text_image.mp4",
+          "../videos/03_intimate_interaction/body_touch_feedback.mp4",
+          "../videos/03_intimate_interaction/cross_dimension_interaction.mp4",
+          "../videos/03_intimate_interaction/photo_gift_collection.mp4"
+        ],
+        ["../videos/12_listen_together/listen_together.mp4"]
+      ],
+      "captions": [
+        ["スキルストア", "会話で遊ぶ"],
+        ["物語を選ぶ", "物語の続きを楽しむ"],
+        ["今をシェア", "タッチでふれあう", "写真で贈り物", "写真で贈り物・ギフト図鑑"],
+        ["一緒に聴く"]
+      ]
+    }
+  ];
+
+  const pv = document.querySelector('#pvVideo video');
+  const bgm = document.querySelector('[data-bgm-audio]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const header = document.getElementById('site-header');
+  if (matchMedia('(min-width: 769px)').matches) pv.src = pv.dataset.desktopSrc;
+
+  function updateHeader() {
+    header.classList.toggle('scrolled', scrollY > 60);
+  }
+  updateHeader();
+  addEventListener('scroll', updateHeader, {passive:true});
+
+  // Keep one audible source. Scrolling never interrupts a PV or music the visitor started.
+  function takeSound(source) {
+    if (source !== bgm) bgm.pause();
+    if (source !== pv) pv.pause();
+    for (const clip of document.querySelectorAll('.video-card video')) {
+      if (clip !== source) clip.muted = true;
+    }
+  }
+  bgm.addEventListener('play', () => takeSound(bgm));
+  bgm.addEventListener('pause', () => {
+    const toggle = document.querySelector('[data-bgm-toggle]');
+    toggle.classList.remove('playing');
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-label', 'BGMを再生');
+  });
+  pv.addEventListener('play', () => takeSound(pv));
+  pv.addEventListener('volumechange', () => {
+    if (!pv.paused && !pv.muted) takeSound(pv);
+  });
+
+  function initFeature(section, data) {
+    const tabs = section.querySelector('.sub-tabs');
+    const title = section.querySelector('.tab-detail-title');
+    const description = section.querySelector('.tab-detail-desc');
+    const panel = section.querySelector('.tab-video-wrap');
+    panel.innerHTML = `
+      <div class="video-carousel"></div>
+      <div class="video-caption-wrap">
+        <button type="button" class="prev" aria-label="前の動画">‹</button>
+        <span class="video-caption" aria-live="polite"></span>
+        <button type="button" class="next" aria-label="次の動画">›</button>
+      </div>`;
+    const carousel = panel.querySelector('.video-carousel');
+    const caption = panel.querySelector('.video-caption');
+    const prev = panel.querySelector('.prev');
+    const next = panel.querySelector('.next');
+    let feature = 0, current = 0, visible = false;
+    let clips = [];
+
+    function updateControl(video) {
+      const index = clips.indexOf(video);
+      const center = index === current;
+      const name = data.captions[feature][index];
+      const action = video.paused ? '再生' : video.muted ? '音声をオンにする' : '一時停止';
+      const button = video.parentElement;
+      button.setAttribute('aria-label', name + '（' + (center ? action : '選択') + '）');
+      button.querySelector('.clip-control').textContent = video.paused ? '▶' : video.muted ? '音を出す' : 'Ⅱ';
+    }
+
+    function pauseClip(clip) {
+      clip.pause();
+      clip.muted = true;
+    }
+    function play(clip, audible) {
+      if (audible) takeSound(clip);
+      clip.muted = !audible;
+      clip.play().catch(() => {
+        // Autoplay may be disabled. A tap on the centre card retries playback.
+        if (clip.isConnected) updateControl(clip);
+      });
+    }
+
+    function focusClip(index, audible = false) {
+      const count = clips.length;
+      current = (index + count) % count;
+      clips.forEach((clip, i) => {
+        const offset = (i - current + count) % count;
+        const button = clip.parentElement;
+        button.hidden = offset > 1 && offset < count - 1;
+        button.className = 'video-card ' + (offset === 0 ? 'center' : offset === 1 ? 'side side-right' : 'side side-left');
+        if (offset !== 0) pauseClip(clip);
+        updateControl(clip);
+      });
+      caption.textContent = data.captions[feature][current];
+      if (audible || (visible && !reduced.matches)) play(clips[current], audible);
+    }
+
+    function renderClips(userAction) {
+      clips.forEach(pauseClip);
+      carousel.replaceChildren();
+      clips = data.videos[feature].map((src, index) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        const video = document.createElement('video');
+        video.loop = video.playsInline = video.muted = true;
+        video.preload = 'none';
+        video.poster = src.replace(/\.mp4$/, '.jpg');
+        video.src = src;
+        const control = document.createElement('span');
+        control.className = 'clip-control';
+        control.setAttribute('aria-hidden', 'true');
+        card.append(video, control);
+        carousel.append(card);
+        for (const event of ['play', 'pause', 'volumechange']) {
+          video.addEventListener(event, () => { if (video.isConnected) updateControl(video); });
+        }
+        card.onclick = () => {
+          if (index !== current) focusClip(index, true);
+          else if (video.paused || video.muted) play(video, true);
+          else pauseClip(video);
+        };
+        return video;
+      });
+      prev.hidden = next.hidden = clips.length < 2;
+      focusClip(0, userAction);
+    }
+
+    function selectFeature(index) {
+      feature = index;
+      Array.from(tabs.children).forEach((button, i) => {
+        button.classList.toggle('active', i === index);
+        button.setAttribute('aria-pressed', String(i === index));
+      });
+      title.textContent = data.subs[index];
+      description.replaceChildren();
+      data.descs[index].split('\n').forEach((line, i) => {
+        if (i) description.append(document.createElement('br'));
+        description.append(line);
+      });
+      renderClips(true);
+    }
+    data.subs.forEach((label, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = index === 0 ? 'sub-tab active' : 'sub-tab';
+      button.textContent = label;
+      button.setAttribute('aria-pressed', String(index === 0));
+      button.onclick = () => selectFeature(index);
+      tabs.append(button);
+    });
+    prev.onclick = () => focusClip(current - 1, true);
+    next.onclick = () => focusClip(current + 1, true);
+    let start;
+    carousel.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 ? event.touches[0] : null;
+    }, {passive:true});
+    carousel.addEventListener('touchcancel', () => { start = null; });
+    carousel.addEventListener('touchend', event => {
+      if (!start || clips.length < 2) return;
+      const dx = event.changedTouches[0].clientX - start.clientX;
+      const dy = event.changedTouches[0].clientY - start.clientY;
+      if (Math.abs(dx) > Math.max(38, Math.abs(dy))) {
+        if (event.cancelable) event.preventDefault();
+        focusClip(current + (dx < 0 ? 1 : -1), true);
+      }
+      start = null;
+    }, {passive:false});
+
+    function syncVisibility(isVisible) {
+      visible = isVisible;
+      if (!visible) clips.forEach(pauseClip);
+      else if (!clips.length) renderClips(false);
+      else if (!reduced.matches && clips[current].paused) play(clips[current], false);
+    }
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        syncVisibility(entries[entries.length - 1].isIntersecting);
+      }, {threshold:0.1});
+      observer.observe(panel);
+    } else {
+      renderClips(false);
+    }
+  }
+  document.querySelectorAll('.module').forEach((section, i) => initFeature(section, moduleData[i]));
+  </script>
 </body>
 </html>
