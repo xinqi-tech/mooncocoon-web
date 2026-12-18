@@ -17,6 +17,7 @@
       });
     });
     const close = () => frame.closest('dialog').close();
+    document.getElementById('exit-quiz').addEventListener('click', close);
     document.querySelectorAll('.q-logo, .quiz-header .wordmark').forEach(link => {
       link.setAttribute('aria-label', '診断を閉じる');
       link.addEventListener('click', event => { event.preventDefault(); close(); });

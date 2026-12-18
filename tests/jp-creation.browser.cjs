@@ -431,7 +431,7 @@ for (const engine of [chromium, webkit]) {
       const front = frame.locator('#choices .q-card[data-active=true]');
       await front.waitFor();
       assert.equal(await page.locator('#quiz .quiz-bar, #quiz .dismiss, #quiz [data-register]').count(), 0);
-      assert.equal(await frame.locator('.quiz-tools:visible, .quiz-header:visible').count(), 0);
+      assert.equal(await frame.locator('.quiz-tools:visible, .quiz-header:visible, #exit-quiz:visible').count(), 0);
       const hidesScrollbar = el => getComputedStyle(el).scrollbarWidth === 'none' ||
         getComputedStyle(el, '::-webkit-scrollbar').display === 'none';
       assert.ok(await frame.locator('html').evaluate(hidesScrollbar));
@@ -454,6 +454,23 @@ for (const engine of [chromium, webkit]) {
       await page.waitForURL(local + '/jp/#quiz');
       await frame.locator('#portrait-actions').waitFor();
       assert.equal(await frame.locator('#person-name').innerText(), '江叙');
+      assert.equal(await frame.locator('#exit-quiz').isVisible(), false);
+      await frame.locator('#portrait-actions [data-action=edit]').click();
+      await frame.locator('#field-name').fill('あかり');
+      for (const screen of ['edit', 'profile']) {
+        const exit = frame.locator('#exit-quiz');
+        assert.ok(await exit.isVisible(), 'close control on ' + screen);
+        await exit.click();
+        await page.waitForURL(local + '/jp/');
+        await page.click('.quiz-link');
+        await frame.locator('#' + screen).waitFor();
+        if (screen === 'edit') {
+          assert.equal(await frame.locator('#field-name').inputValue(), 'あかり');
+          await frame.locator('#editor .sticky button').click();
+        }
+      }
+      assert.match(await frame.locator('#profile').innerText(), /あかり/);
+      await frame.locator('#show-match').click();
       await frame.locator('.q-logo').click();
       await page.waitForURL(local + '/jp/');
       // A shared link must still work without the home document or a parent frame.
@@ -568,6 +585,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.locator('#images img').evaluate(img => img.naturalHeight), 1920);
       await page.click('#close');
       await page.click('#portrait-actions [data-action=edit]');
+      assert.equal(await page.isVisible('#exit-quiz'), false);
       assert.equal(await page.inputValue('#field-name'), '');
       const secret = '自分だけのメモ <b>夜</b> 🌸';
       await page.fill('#field-name', 'あかり');
