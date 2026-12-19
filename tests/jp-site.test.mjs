@@ -183,6 +183,25 @@ test("日本首页保留原版 PV、三个功能分组、十二项日语说明�
   }
 });
 
+test("日区邮箱发布标记和缓存版本仅覆盖首页、测评和 App 退订页", async () => {
+  const versions = new Set();
+  for (const page of ["jp", "jp/who-i-love", "jp/app-unsubscribe"]) {
+    const html = await readFile(new URL("../" + page + "/index.html", import.meta.url), "utf8");
+    assert.match(html, /<html lang="ja" data-jp-mail="release">/);
+    assert.doesNotMatch(html, /事前登録は準備中|data-jp-mail="test"|jp-mail\.invalid/);
+    for (const kind of ["css", "js"]) {
+      const link = html.match(new RegExp("registration\\." + kind + "\\?v=([a-zA-Z0-9._-]+)"));
+      assert.ok(link, page + " registration." + kind);
+      versions.add(link[1]);
+    }
+  }
+  assert.equal(versions.size, 1);
+  for (const page of ["jp/product", "jp/unsubscribe"]) {
+    const html = await readFile(new URL("../" + page + "/index.html", import.meta.url), "utf8");
+    assert.doesNotMatch(html, /data-jp-mail|registration\.js/);
+  }
+});
+
 test("国内站不链接日本站，日本 App 与商品提醒入口分开", async () => {
   const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
@@ -190,13 +209,15 @@ test("国内站不链接日本站，日本 App 与商品提醒入口分开", asy
   const styles = await readFile(new URL("../jp/styles.css", import.meta.url), "utf8");
   const siteJs = await readFile(new URL("../jp/site.js", import.meta.url), "utf8");
   assert.doesNotMatch(domestic, /href="jp\//);
-  assert.match(home, /<html lang="ja">/);
+  assert.match(home, /<html lang="ja" data-jp-mail="release">/);
   assert.match(home, /location\.pathname \+ '\/' \+ location\.search \+ location\.hash/);
   assert.match(home, /href="https:\/\/www\.lunakoru\.com\/jp\/"/);
   assert.match(home, /id="hero"/);
   assert.match(home, /id="modules"/);
   assert.match(home, /id="preregister"/);
-  assert.match(home, /事前登録は準備中です/);
+  assert.match(home, /別途お手続きが必要/);
+  assert.match(home, /配信を停止する/);
+  assert.doesNotMatch(home, /事前登録は準備中|apps\.apple\.com|play\.google\.com/);
   assert.match(home, /href="\.\.\/jp\/who-i-love\/"/);
   assert.doesNotMatch(home, /#blank|白紙からつくる|事前登録について/);
   assert.match(home, /class="hero-logo" src="\.\.\/images\/lunakoru-moon\.png"/);

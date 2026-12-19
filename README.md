@@ -19,7 +19,7 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 - 首页导航和主视觉使用品牌方提供的透明字标 `images/lunakoru-moon.png`，测评导图与商品页仍使用原字标。首页三处「恋愛診断」打开[测评弹窗](http://127.0.0.1:8769/jp/#quiz)，答题、翻卡、编辑与导出在原页面完成。分享的问卷地址也可单独打开。空白创作保留在测评页，三种口吻示例移到功能区下方。
 - 「事前登録」直接打开[邮箱弹窗](http://127.0.0.1:8769/jp/#preregister)。填写 `name@example.com` 并勾选用途同意，点「認証コードを送る」。点「テストメール」自动填入六位码，点「認証して事前登録する」登记。码有效期 10 分钟，60 秒后可重发，错 5 次需重新发码。已验证地址再次验证显示「登録済みです」。成功后可进入测评，或回到之前的卡面。点「登録を解除」并确认可取消。
 - 默认预览（8769 或 8770）仅接受同源模拟请求，验证码返回模拟收件箱，记录仅在进程内存中，重启清空。使用示例邮箱即可。无真实发信、正式登记、发奖、硬件提醒或国内预约调用。真实测试另见下文。
-- 首屏礼盒打开[特典预览](http://127.0.0.1:8769/jp/#benefits)。仅回环地址展示国服三件套示例。其他主机显示日区特典未定，未载入样品图。正式开放前需确认日区内容、领取规则和商店链接。没有真实计数，网页不发奖。
+- 首屏礼盒打开[特典预览](http://127.0.0.1:8769/jp/#benefits)。仅回环地址展示国服三件套示例。其他主机显示日区特典未定，未载入样品图。日区内容、领取规则和商店链接待确认，不显示预约人数，网页不发奖。
 - 三张示例原图来自 iOS `82c7d542`。目录 `images/reservation/` 中的 `jp-title.png` 是通用成就称号底板 `achievement_reward_title_plate`，日文「月の約束」为暂译。`jp-necklace.png` 与 `jp-denim.png` 复用深色图标索引的项链样式 6 与 bottom_004，名称与日语资源一致。
 - `#pv` 沿用中文首页双清晰度 PV。`#modules` 的日文说明、12 个标签、27 段视频和封面与中文站按顺序对应，复用原版视频，片内界面与音轨保持原样。视频区进入视口后静音预览当前片段，支持点选、滑动和切换声音。原站视频更新时同步核对两份 `moduleData`。
 - 翻卡时按中文原版匹配 13 位人物，使用原立绘、日文介绍与台词。「カードを保存」导出人物图，不含 App 导入码或个人设定。选 A／C／A／A／B 可对照江叙。
@@ -37,7 +37,13 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 
 测试代理仅接受同源、带 `X-JP-App-Test: 1` 的 JSON POST，固定转发至已有 TEST 的 `/api/jp-preregistration/{send,verify,cancel,unsubscribe}`。不得与国内短信的 `--test` 或政策审阅模式混用。每次操作最多发起一次请求，无轮询或自动重试。邮件收发和后台查询需要对应测试 API、数据库及邮件服务已就绪。仓库自动化测试拦截接口，不实际发信。
 
-公网静态页保持准备中。查询参数和浏览器存储不能开启测试或正式邮件。正式接入需要先确认生产邮件服务、实际收件、退订和合规文案并取得发布授权，再对官网首页、独立问卷、App 退订页三份 HTML 的根元素统一标记 `data-jp-mail="release"`。只有 `https://www.lunakoru.com` 的显式发布版本会连接固定生产 API。
+### 日区 App 正式预约
+
+官网首页、独立问卷和 App 退订页的 HTML 根元素已标记 `data-jp-mail="release"`。仅 `https://www.lunakoru.com` 的发布版可请求固定生产 API。查询参数和浏览器存储不能切换环境。本机预览服务器移除或替换该标记，国内短信模式禁用 App 邮件。
+
+打开首页、测评或邮件中的退订链接都不会自动提交。勾选用途同意并主动发码后，凭六位码完成预约。确认信发送失败保留预约，已登记地址不重复发信。可在成功页解除登记，或从邮件打开 `/jp/app-unsubscribe/#token=…` 后确认配信停止。用户疑问由 `support@lunakoru.com` 接收。网页邮箱预约不会自动完成商店预约或安装。
+
+上线前核对生产 API 和邮件服务。官网向 `/api/jp-preregistration/{send,verify,cancel,unsubscribe}` 发起跨域 JSON POST，不携带 Cookie。生产服务需允许官网 HTTPS Origin 和 Content-Type 请求头。发布时同步更新三份 HTML 及带版本参数的 `registration.js`、`registration.css`。发布与实际收件验证需另行授权。
 
 ## 我爱的角色测评
 

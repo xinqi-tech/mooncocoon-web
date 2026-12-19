@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Japanese app-only opt-out. registration.js consumes the URL fragment locally,
      then submits only on an explicit button click. Hardware uses /jp/unsubscribe/. -->
-<html lang="ja">
+<html lang="ja" data-jp-mail="release">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,8 +11,8 @@
   <link rel="icon" href="../../images/app-logo.jpg">
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../creator.css">
-  <link rel="stylesheet" href="../registration.css">
-  <script defer src="../registration.js"></script>
+  <link rel="stylesheet" href="../registration.css?v=20261220">
+  <script defer src="../registration.js?v=20261220"></script>
 </head>
 <body class="creation">
   <main id="app-unsubscribe">
@@ -23,7 +23,10 @@
         <div id="unsubscribe-test" class="mail-test-note" hidden>テスト環境での登録のみが対象です。</div>
         <p id="unsubscribe-status" role="status">手続きには JavaScript が必要です。</p>
         <button id="unsubscribe-confirm" class="action" type="button" hidden>配信を停止する</button>
-        <a class="return-home" href="../">日本公式サイトに戻る</a>
+        <div class="mail-links">
+          <a href="../">日本公式サイトに戻る</a>
+          <a href="mailto:support@lunakoru.com">お問い合わせ</a>
+        </div>
       </div>
     </div>
   </main>

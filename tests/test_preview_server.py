@@ -105,8 +105,14 @@ class PreviewTest(unittest.TestCase):
 
     def test_jp_test_injection_is_limited_to_app_documents(self):
         self.use_local_mail()
-        for page in ('/jp/', '/jp/index.html', '/jp/who-i-love/', '/jp/app-unsubscribe/'):
+        for page in ('/jp/', '/jp/index.html', '/jp/who-i-love/', '/jp/who-i-love/index.html',
+                     '/jp/app-unsubscribe/', '/jp/app-unsubscribe/index.html'):
             self.server.jp_test = False
+            self.server.real_test = True
+            status, body = self.request('GET', page, host=self.host)
+            self.assertEqual(status, 200)
+            self.assertIn(b'data-jp-mail="off"', body)
+            self.server.real_test = False
             status, body = self.request('GET', page + '?jp_test=1', host=self.host)
             self.assertEqual(status, 200)
             self.assertNotIn(b'data-jp-mail', body)
@@ -114,6 +120,7 @@ class PreviewTest(unittest.TestCase):
             status, body = self.request('GET', page + '?jp_test=0', host=self.host)
             self.assertEqual(status, 200)
             self.assertIn(b'data-jp-mail="test"', body)
+            self.assertNotIn(b'data-jp-mail="release"', body)
         self.assertEqual(self.request('GET', '/', host=self.host)[0], 302)
         for path in ('/index.html', '/jp/product/', '/jp/unsubscribe/', '/reservation.js',
                      '/api/reservation-gift/activity', '/api/product-waitlist'):
