@@ -10,7 +10,7 @@ const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
 const local = 'http://127.0.0.1:8770';
 
-async function fixture(t, browser, width, touch = false, site = origin, mailMode = '') {
+async function fixture(t, browser, width, touch = false, site = origin, mailMode = site === local ? '' : 'release') {
   const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
   t.after(() => context.close());
   const errors = [];
@@ -39,10 +39,12 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
     if (path.endsWith('/')) path += 'index.html';
     const file = join(__dirname, '..', path);
     try {
-      if (mailMode && path.endsWith('/index.html')) {
+      // Load the real release documents as-is. Only previews and negative controls
+      // override their mode, exactly like preview_server.py.
+      if (mailMode !== 'release' && path.endsWith('/index.html')) {
         const html = await readFile(file, 'utf8');
         return route.fulfill({contentType:'text/html; charset=utf-8',
-          body:html.replace('<html lang="ja">', '<html lang="ja" data-jp-mail="' + mailMode + '">')});
+          body:html.replace(' data-jp-mail="release"', mailMode ? ' data-jp-mail="' + mailMode + '"' : '')});
       }
       await route.fulfill({path:file});
     } catch {
@@ -161,31 +163,77 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
       const api = 'https://1259219143-fp8pc6xpyz.ap-guangzhou.tencentscf.com/api/jp-preregistration/';
-      const page = await fixture(t, browser, 390, false, origin, 'release');
+      const page = await fixture(t, browser, 390);
+      const email = 'app@example.test', manageToken = 'a'.repeat(64), token = 'd'.repeat(64);
       const posts = [];
       await page.route(api + '*', async route => {
         const req = route.request();
         const headers = {'Access-Control-Allow-Origin':origin, 'Access-Control-Allow-Headers':'Content-Type',
           'Access-Control-Allow-Methods':'POST'};
         if (req.method() === 'OPTIONS') return route.fulfill({status:204,headers});
-        posts.push([req.method(), req.url(), req.headers()['x-jp-app-test']]);
-        return route.fulfill({headers, json:req.url().endsWith('unsubscribe') ? {status:'unsubscribed'} :
-          {challengeId:'release', expiresIn:600, retryAfter:60}});
+        const action = req.url().slice(api.length);
+        const json = {
+          send:{challengeId:'release', expiresIn:600, retryAfter:60},
+          verify:{status:'registered', maskedEmail:'a***@example.test',manageToken,confirmationSent:true},
+          cancel:{status:'cancelled'}, unsubscribe:{status:'unsubscribed'}
+        }[action];
+        posts.push({action, payload:req.postDataJSON(), method:req.method(), headers:await req.allHeaders()});
+        return json ? route.fulfill({headers,json}) : route.abort();
       });
+      await page.addInitScript(() => { localStorage.jpMail = 'test'; });
       await page.goto(origin + '/jp/?utm_source=X&jp_mail=test#preregister');
       await page.waitForSelector('.mail-start');
       assert.equal(await page.locator('.preview-code, .mail-preview-note, .mail-test-note').count(), 0);
       assert.equal(await page.getAttribute('.email-field','placeholder'), 'name@example.com');
-      await page.fill('.email-field','app@example.test');
+      assert.equal(await page.isChecked('.mail-agree'),false);
+      assert.equal(await page.isDisabled('.request-code'),true);
+      await page.click('.mail-info summary');
+      assert.match(await page.innerText('.mail-info'), /本人確認.*登録完了.*ストア.*配信開始/);
+      assert.equal(await page.getAttribute('.mail-info a','href'),'mailto:support@lunakoru.com');
+      await page.fill('.email-field',email);
+      assert.equal(posts.length,0);
       await page.check('.mail-agree');
       await page.click('.request-code');
       await page.waitForSelector('.code-field');
-      await page.goto(origin + '/jp/app-unsubscribe/#token=' + 'd'.repeat(64));
+      assert.equal(await page.inputValue('.code-field'), '');
+      assert.match(await page.innerText('.mail-help'), /register@mail\.lunakoru\.com/);
+      await page.fill('.code-field','234567');
+      await page.click('.verify-code');
+      await page.waitForSelector('.mail-complete');
+      assert.match(await page.innerText('.mail-confirmation'), /登録完了メールを送信/);
+      assert.match(await page.innerText('.mail-detail'), /別途お手続き/);
+      await page.click('.stop-mail');
+      await page.click('.confirm-stop');
+      await page.waitForSelector('.mail-cancelled');
+      await page.goto(origin + '/jp/app-unsubscribe/#token=' + token);
       await page.waitForSelector('#unsubscribe-confirm');
+      assert.equal(page.url(),origin + '/jp/app-unsubscribe/');
+      assert.equal(posts.length,3);
       assert.equal(await page.isVisible('#unsubscribe-test'), false);
+      assert.equal(await page.getAttribute('.mail-links a:last-child','href'),'mailto:support@lunakoru.com');
       await page.click('#unsubscribe-confirm');
       await page.waitForSelector('#unsubscribe-status:has-text("受け付け")');
-      assert.deepEqual(posts, [['POST',api + 'send',undefined],['POST',api + 'unsubscribe',undefined]]);
+      await page.goto(quiz + '#preregister');
+      await page.waitForSelector('.mail-start');
+      await page.fill('.email-field',email);
+      await page.check('.mail-agree');
+      await page.click('.request-code');
+      await page.waitForSelector('.code-field');
+      assert.deepEqual(posts.map(({action,payload}) => [action,payload]), [
+        ['send',{email,consent:true,consentVersion:'jp-app-v1',source:'x'}],
+        ['verify',{challengeId:'release',code:'234567'}],
+        ['cancel',{manageToken}],
+        ['unsubscribe',{token}],
+        ['send',{email,consent:true,consentVersion:'jp-app-v1',source:'quiz'}]
+      ]);
+      for (const {method,headers} of posts) {
+        assert.equal(method,'POST');
+        assert.equal(headers.origin,origin);
+        assert.equal(headers['content-type'],'application/json');
+        assert.equal(headers['x-jp-app-test'],undefined);
+        assert.equal(headers.cookie,undefined);
+        assert.equal(headers.authorization,undefined);
+      }
       const other = await fixture(t,browser,390,false,local,'release');
       await other.goto(local + '/jp/#preregister');
       await other.waitForSelector('#preregister[open]');
@@ -315,8 +363,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(requests.length, 0);
       await field.fill('first@example.test');
       await agree.uncheck();
-      await send.click();
-      assert.match(await error.innerText(), /同意/);
+      assert.ok(await send.isDisabled());
       assert.equal(requests.length, 0);
       await agree.check();
       await send.click();
@@ -414,19 +461,19 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
-  test(engine.name() + ' registration overlays the portrait and returns to it in both quiz entry modes', async t => {
+  for (const site of [origin, local]) test(engine.name() + ' registration overlays the portrait and returns to it in both quiz entry modes on ' + site, async t => {
     const browser = await engine.launch();
     try {
-      const page = await fixture(t, browser, 390, false, local);
+      const page = await fixture(t, browser, 390, false, site);
       // A saved list preference from the standalone page must not strand the popup in list mode.
-      const direct = local + '/jp/who-i-love/';
+      const direct = site + '/jp/who-i-love/';
       await page.goto(direct);
       await page.click('#mode');
       await page.waitForSelector('#choices.list button');
       await page.click('.q-logo');
-      await page.waitForURL(local + '/jp/');
+      await page.waitForURL(site + '/jp/');
       await page.click('.quiz-link');
-      await page.waitForURL(local + '/jp/#quiz');
+      await page.waitForURL(site + '/jp/#quiz');
       const frame = page.frameLocator('#quiz[open] iframe');
       const front = frame.locator('#choices .q-card[data-active=true]');
       await front.waitFor();
@@ -446,12 +493,14 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await frame.locator('.q-screen').evaluate(hidesScrollbar));
       await frame.locator('#result [data-register]').click();
       await page.waitForSelector('#preregister[open] .email-field');
+      assert.equal(await page.isVisible('.mail-info'),site === origin);
+      assert.equal(await page.isVisible('.mail-preview-note'),site === local);
       assert.ok(await page.isVisible('#quiz[open]'));
       await page.click('#preregister .see-gifts');
       await page.click('#benefits[open] .register-link');
       await page.waitForSelector('#preregister[open] .email-field');
       await page.click('#preregister .dismiss');
-      await page.waitForURL(local + '/jp/#quiz');
+      await page.waitForURL(site + '/jp/#quiz');
       await frame.locator('#portrait-actions').waitFor();
       assert.equal(await frame.locator('#person-name').innerText(), '江叙');
       assert.equal(await frame.locator('#exit-quiz').isVisible(), false);
@@ -461,7 +510,7 @@ for (const engine of [chromium, webkit]) {
         const exit = frame.locator('#exit-quiz');
         assert.ok(await exit.isVisible(), 'close control on ' + screen);
         await exit.click();
-        await page.waitForURL(local + '/jp/');
+        await page.waitForURL(site + '/jp/');
         await page.click('.quiz-link');
         await frame.locator('#' + screen).waitFor();
         if (screen === 'edit') {
@@ -472,7 +521,7 @@ for (const engine of [chromium, webkit]) {
       assert.match(await frame.locator('#profile').innerText(), /あかり/);
       await frame.locator('#show-match').click();
       await frame.locator('.q-logo').click();
-      await page.waitForURL(local + '/jp/');
+      await page.waitForURL(site + '/jp/');
       // A shared link must still work without the home document or a parent frame.
       await page.goto(direct);
       await page.waitForSelector('#portrait-actions');
@@ -492,11 +541,11 @@ for (const engine of [chromium, webkit]) {
       const page = await fixture(t, browser, 390);
       await page.goto(origin + '/jp?utm_source=sample#preregister');
       await page.waitForURL(origin + '/jp/?utm_source=sample#preregister');
-      assert.match(await page.innerText('#preregister'), /準備中/);
-      assert.equal(await page.locator('form').count(), 0);
+      await page.waitForSelector('#preregister[open] .mail-start');
+      assert.equal(await page.innerText('#register-title'), 'メールで事前登録');
+      assert.equal(await page.locator('#preregister .email-field').count(), 1);
       assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv_720\.mp4(?:\?|$)/);
-      assert.deepEqual(await page.locator('.stores span').allTextContents(), ['準備中','準備中']);
-      assert.equal(await page.locator('.stores a, #preregister input, #hero a[href*="#blank"]').count(), 0);
+      assert.equal(await page.locator('.stores, #preregister input[type=tel], #hero a[href*="#blank"]').count(), 0);
       await page.click('#preregister .see-gifts');
       await page.waitForSelector('#benefits[open]');
       assert.match(await page.innerText('#benefits'), /特典は未定/);

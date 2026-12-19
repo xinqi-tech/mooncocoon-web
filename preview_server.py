@@ -314,31 +314,36 @@ class PreviewHandler(SimpleHTTPRequestHandler):
               parts[2] in {'index.html', 'app.js', 'model.js', 'poster.js', 'style.css'})
         if any(part.startswith('.') for part in parts) or (parts[0] and parts[0] not in PUBLIC_ROOTS and not campaign):
             self.send_error(404); return
-        if getattr(self.server, 'jp_test', False):
+        jp_test = getattr(self.server, 'jp_test', False)
+        if jp_test:
             if path == '/':
                 self.send_response(302); self.send_header('Location', '/jp/'); self.end_headers()
                 return
             if not campaign and parts[0] not in {'images', 'videos', 'fonts', 'audio', 'vendor',
                                                    'who-i-love', 'region.js', 'title-plates.js', 'app-ui.css'}:
                 self.send_error(404); return
-            if campaign and (path.endswith('/') or parts[-1] == 'index.html'):
-                file = Path(self.directory).joinpath(*parts)
-                if file.is_dir():
-                    file = file / 'index.html'
-                if file.name != 'index.html' or not file.is_file():
-                    self.send_error(404); return
-                html = file.read_text(encoding='utf-8').replace(
-                    '<html lang="ja">', '<html lang="ja" data-jp-mail="test">', 1)
-                payload = html.encode('utf-8')
-                self.send_response(200)
-                self.send_header('Content-Type', 'text/html; charset=utf-8')
-                self.send_header('Cache-Control', 'no-store')
-                self.send_header('Content-Security-Policy', "connect-src 'self' blob: data:; "
-                                 "form-action 'none'; frame-ancestors 'self'; object-src 'none'")
-                self.send_header('Content-Length', str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-                return
+        if campaign and (path.endswith('/') or parts[-1] == 'index.html'):
+            file = Path(self.directory).joinpath(*parts)
+            if file.is_dir():
+                file = file / 'index.html'
+            if file.name != 'index.html' or not file.is_file():
+                self.send_error(404); return
+            # The deployed HTML opts into production. Never forward that mode to local pages.
+            # The domestic SMS preview has no app mail service.
+            marker = ' data-jp-mail="test"' if jp_test else ''
+            if self.server.real_test:
+                marker = ' data-jp-mail="off"'
+            html = file.read_text(encoding='utf-8').replace(' data-jp-mail="release"', marker, 1)
+            payload = html.encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Security-Policy', "connect-src 'self' blob: data:; "
+                             "form-action 'none'; frame-ancestors 'self'; object-src 'none'")
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.server.real_test and urlsplit(self.path).path in ('/', '/index.html'):
             html = Path('index.html').read_text(encoding='utf-8')
             host, port = self.server.server_address

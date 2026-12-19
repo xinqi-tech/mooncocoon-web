@@ -1,8 +1,8 @@
 /**
  * @fileoverview Japanese campaign dialogs shared by the homepage and the quiz.
  * The existing quiz runs in its own same-origin viewport, with the same session draft.
- * Only the loopback --jp-test server opts into real test mail. Public registration
- * remains closed unless the official release documents are explicitly prepared.
+ * Local previews use their own mail mode. Only the published documents on the
+ * official HTTPS origin may call the production registration API.
  */
 (() => {
   'use strict';
@@ -180,7 +180,6 @@
     const gifts = sheet.querySelector('.see-gifts');
     const title = sheet.querySelector('h2');
     sheet.querySelector('p').remove();
-    sheet.querySelector('.stores')?.remove();
     sheet.classList.add('mail-sheet');
     // This template is constant. Dynamic values always use textContent or value.
     title.insertAdjacentHTML('afterend', [
@@ -191,20 +190,21 @@
       '  <label class="mail-label" for="jp-email">メールアドレス</label>',
       '  <input class="email-field" id="jp-email" type="email" inputmode="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="name@example.com">',
       '  <label class="mail-consent"><input class="mail-agree" type="checkbox" required><span>本人確認、登録完了のご連絡、ストアでの事前登録開始と日本版の配信開始のお知らせをメールで受け取ることに同意します。</span></label>',
-      '  <button class="action request-code" type="submit">認証コードを送る</button>',
+      '  <button class="action request-code" type="submit" disabled>認証コードを送る</button>',
       '</form>',
       '<form class="mail-verify" hidden novalidate>',
       '  <p><strong class="mail-address"></strong> 宛ての<br>6桁の認証コードを入力してください。</p>',
       simulated ? '  <button type="button" class="preview-code"><span>テストメール</span><b></b><span>入力する</span></button>' : '',
       '  <input class="code-field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-label="6桁の認証コード" placeholder="000000" required>',
       '  <p class="mail-time"></p>',
+      release ? '  <p class="mail-help">届かない場合は、迷惑メールフォルダと<br>register@mail.lunakoru.com からの<br>受信設定をご確認ください。</p>' : '',
       '  <button class="action verify-code" type="submit">認証して事前登録する</button>',
       '  <div class="mail-tools"><button type="button" class="change-email">アドレスを変更</button><button type="button" class="resend-code">再送する</button></div>',
       '</form>',
       '<div class="mail-complete" hidden>',
       '  <p><strong class="mail-address"></strong> 宛てに<br>ストアでの事前登録開始と日本版の配信開始をお知らせします。</p>',
       '  <p class="mail-confirmation" role="status" hidden></p>',
-      '  <p class="mail-detail">ストアでの予約や自動インストールは行われません。</p>',
+      '  <p class="mail-detail">ストアでの事前登録には別途お手続きが必要です。アプリは自動でインストールされません。</p>',
       '  <button type="button" class="action mail-done"></button>',
       '  <div class="mail-tools"><button type="button" class="other-email">別のアドレスで登録</button><button type="button" class="stop-mail">登録を解除</button></div>',
       '</div>',
@@ -216,12 +216,21 @@
       '<div class="mail-cancelled" hidden><p>お知らせの配信を停止しました。</p>',
       '  <button type="button" class="action new-mail">もう一度登録する</button>',
       '</div>',
-      '<p class="mail-error" role="alert" hidden></p>'
+      '<p class="mail-error" role="alert" hidden></p>',
+      release ? [
+        '<details class="mail-info">',
+        '  <summary>登録情報の取り扱い・お問い合わせ</summary>',
+        '  <p>メールアドレスは、本人確認と登録完了のご連絡、ストアでの事前登録開始と日本版アプリの配信開始のお知らせにのみ使用します。登録元と同意内容、認証日時を記録します。診断の回答やカードの内容は送信しません。</p>',
+        '  <p>登録完了メールやお知らせの「配信停止」リンクからいつでも配信を停止できます。</p>',
+        '  <p>お問い合わせは <a href="mailto:support@lunakoru.com">support@lunakoru.com</a> まで。</p>',
+        '</details>'
+      ].join('') : ''
     ].join(''));
     const get = selector => sheet.querySelector(selector);
     const email = get('.email-field');
     if (test) email.placeholder = 'sora@jp-mail.invalid';
     const agreed = get('.mail-agree');
+    const sendButton = get('.request-code');
     const code = get('.code-field');
     const retry = get('.resend-code');
     const inbox = get('.preview-code');
@@ -274,6 +283,8 @@
     function show(next) {
       step = next;
       notice();
+      if (release) get('.mail-info').open = false;
+      sendButton.disabled = !agreed.checked;
       for (const name of Object.keys(screens)) get('.mail-' + name).hidden = name !== next;
       title.textContent = next === 'complete' && receipt.status === 'already_registered' ? '登録済みです' : screens[next];
       title.setAttribute('aria-live', 'polite');
@@ -322,7 +333,7 @@
       } finally {
         busy = false;
         sheet.removeAttribute('aria-busy');
-        controls.forEach(control => control.disabled = false);
+        controls.forEach(control => control.disabled = control === sendButton && !agreed.checked);
         if (step === 'verify') tick();
       }
       success(data);
@@ -366,7 +377,11 @@
       get('.mail-verify .mail-address').textContent = '';
       show('start');
     }
-    email.oninput = agreed.onchange = () => notice();
+    email.oninput = () => notice();
+    agreed.onchange = () => {
+      sendButton.disabled = !agreed.checked || busy;
+      notice();
+    };
     get('.mail-start').onsubmit = event => { event.preventDefault(); send(); };
     get('.change-email').onclick = editAddress;
     retry.onclick = send;
