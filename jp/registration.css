@@ -23,7 +23,6 @@
   margin: 0 0 14px; padding: 6px 10px; border-radius: 10px; background: var(--glass-fill);
   font-size: 12px; line-height: 1.6; color: #ffefd1; text-wrap: balance;
 }
-.mail-sheet .mail-confirmation { margin-top: 10px; font-size: 13px; color: var(--ice-340); }
 .mail-verify p + .code-field { margin-top: 18px; }
 .mail-sheet .see-gifts { align-self: center; font-size: 13px; margin-top: 7px; gap: 7px; }
 .mail-sheet .mail-label { display: block; margin: 23px 0 7px; font-size: 13px; text-align: left; }

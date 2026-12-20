@@ -189,7 +189,7 @@
       '  <p>ストアでの事前登録開始と日本版の配信開始をメールでお知らせします。</p>',
       '  <label class="mail-label" for="jp-email">メールアドレス</label>',
       '  <input class="email-field" id="jp-email" type="email" inputmode="email" autocomplete="email" required maxlength="254" spellcheck="false" autocapitalize="none" placeholder="name@example.com">',
-      '  <label class="mail-consent"><input class="mail-agree" type="checkbox" required><span>本人確認、登録完了のご連絡、ストアでの事前登録開始と日本版の配信開始のお知らせをメールで受け取ることに同意します。</span></label>',
+      '  <label class="mail-consent"><input class="mail-agree" type="checkbox" required><span>認証コードと、ストアでの事前登録開始・日本版アプリの配信開始のお知らせをメールで受け取ることに同意します。</span></label>',
       '  <button class="action request-code" type="submit" disabled>認証コードを送る</button>',
       '</form>',
       '<form class="mail-verify" hidden novalidate>',
@@ -203,7 +203,6 @@
       '</form>',
       '<div class="mail-complete" hidden>',
       '  <p><strong class="mail-address"></strong> 宛てに<br>ストアでの事前登録開始と日本版の配信開始をお知らせします。</p>',
-      '  <p class="mail-confirmation" role="status" hidden></p>',
       '  <p class="mail-detail">ストアでの事前登録には別途お手続きが必要です。アプリは自動でインストールされません。</p>',
       '  <button type="button" class="action mail-done"></button>',
       '  <div class="mail-tools"><button type="button" class="other-email">別のアドレスで登録</button><button type="button" class="stop-mail">登録を解除</button></div>',
@@ -220,8 +219,8 @@
       release ? [
         '<details class="mail-info">',
         '  <summary>登録情報の取り扱い・お問い合わせ</summary>',
-        '  <p>メールアドレスは、本人確認と登録完了のご連絡、ストアでの事前登録開始と日本版アプリの配信開始のお知らせにのみ使用します。登録元と同意内容、認証日時を記録します。診断の回答やカードの内容は送信しません。</p>',
-        '  <p>登録完了メールやお知らせの「配信停止」リンクからいつでも配信を停止できます。</p>',
+        '  <p>メールアドレスは、認証コードの送信と、ストアでの事前登録開始・日本版アプリの配信開始のお知らせにのみ使用します。登録元と同意内容、認証日時を記録します。診断の回答やカードの内容は送信しません。</p>',
+        '  <p>配信を停止するには、登録完了画面の「登録を解除」またはお知らせメールの「配信停止」リンクをご利用ください。</p>',
         '  <p>お問い合わせは <a href="mailto:support@lunakoru.com">support@lunakoru.com</a> まで。</p>',
         '</details>'
       ].join('') : ''
@@ -234,7 +233,6 @@
     const code = get('.code-field');
     const retry = get('.resend-code');
     const inbox = get('.preview-code');
-    const confirmation = get('.mail-confirmation');
     const error = get('.mail-error');
     const screens = {start:'メールで事前登録', verify:'認証コードを入力', complete:'事前登録完了',
       confirm:'事前登録の解除', cancelled:'登録を解除しました'};
@@ -399,8 +397,7 @@
       if (Date.now() >= expiresAt) return tick();
       if (!/^\d{6}$/.test(code.value)) return notice('6桁の数字を入力してください。');
       request('verify', {challengeId:challenge, code:code.value}, data => {
-        if (!['registered','already_registered'].includes(data.status) || !data.maskedEmail || !data.manageToken ||
-            (!simulated && typeof data.confirmationSent !== 'boolean')) {
+        if (!['registered','already_registered'].includes(data.status) || !data.maskedEmail || !data.manageToken) {
           return notice('登録を確認できませんでした。もう一度お試しください。');
         }
         receipt = data;
@@ -409,9 +406,6 @@
         challenge = null;
         code.value = '';
         if (inbox) inbox.querySelector('b').textContent = '';
-        confirmation.hidden = simulated || (data.status === 'already_registered' && !data.confirmationSent);
-        confirmation.textContent = confirmation.hidden ? '' : data.confirmationSent ? '登録完了メールを送信しました。'
-          : '登録は完了しましたが、確認メールを送信できませんでした。再登録は不要です。';
         sheet.querySelectorAll('.mail-address').forEach(item => item.textContent = data.maskedEmail);
         show('complete');
       });
