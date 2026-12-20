@@ -367,6 +367,25 @@ html:has(.campaign-dialog[open]) { overflow: hidden; }
 .story summary { padding: 20px 0; }
 .story details p { margin-top: 0; }
 .creation footer { background: var(--night-990); display: flex; gap: 4px 28px; padding: 32px 18px; justify-content: center; flex-wrap: wrap; }
+.home #company {
+  flex: 0 0 100%;
+  padding: 0 0 20px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--glass-border);
+  text-align: center;
+  line-height: 1.8;
+  scroll-margin-top: 120px;
+}
+.home #company h2 { color: var(--text-primary); font-size: 24px; }
+.home #company p { margin: 10px auto 20px; text-wrap: balance; }
+.home #company span { white-space: nowrap; }
+.home #company dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 38px; margin: 0; }
+.home #company dt { font-size: 13px; color: var(--ice-340); }
+.home #company dd { margin: 2px 0 0; color: var(--text-primary); font-size: 14px; text-wrap: balance; }
+.home #company dd a { display: inline; font-size: inherit; text-decoration: underline; }
+@media (max-width: 920px) {
+  .home #company dl { flex-direction: column; }
+}
 .creation footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; text-underline-offset: 5px; }
 @media (max-width: 1050px) {
   .module-row { gap: 6%; }

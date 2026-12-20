@@ -300,3 +300,12 @@ test("隐私页说明邮箱用途、去重和退订", async () => {
   assert.match(privacy, /複数回登録/);
   assert.match(privacy, /配信停止/);
 });
+
+test("日本公式サイトのフッターに提供会社と連絡先を掲載する", async () => {
+  const html = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
+  const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0] ?? "";
+  for (const value of ["HEABOO PTE. LTD.", "202556564H", "8 Hullet Road, #04-01, 8 Hullet, Singapore 229160",
+    "mailto:support@lunakoru.com", "../privacy-policy/en/"]) {
+    assert.ok(footer.includes(value), value);
+  }
+});
