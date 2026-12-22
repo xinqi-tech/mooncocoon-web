@@ -59,6 +59,16 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
   return page;
 }
 
+async function checkRegistrationPopup(page, expectedTitle, maskedEmail) {
+  await page.waitForSelector('#preregister[open] .mail-complete');
+  assert.equal(await page.innerText('#register-title'), expectedTitle);
+  const message = await page.innerText('.mail-complete');
+  assert.ok(message.includes(maskedEmail));
+  assert.match(message, /ストア.*配信開始/);
+  assert.doesNotMatch(await page.innerText('#preregister'), /登録完了の?メール|確認メール|再登録は不要/);
+  assert.equal(await page.isVisible('.mail-error'), false);
+}
+
 for (const engine of [chromium, webkit]) {
   test(engine.name() + ' app mail test mode uses explicit consent, real code entry and masked receipt', async t => {
     const browser = await engine.launch();
@@ -66,7 +76,7 @@ for (const engine of [chromium, webkit]) {
       const page = await fixture(t, browser, 390, false, local, 'test');
       const sent = [];
       const email = 'app_1-A@jp-mail.invalid', manageToken = 'b'.repeat(64);
-      let failure = true, confirmationSent = false;
+      let failure = true, receipt;
       await page.route(local + '/api/jp-preregistration/*', async route => {
         const req = route.request();
         const action = req.url().split('/').pop();
@@ -76,19 +86,25 @@ for (const engine of [chromium, webkit]) {
           return route.fulfill({json:{challengeId:'challenge', expiresIn:600, retryAfter:60}});
         }
         if (action === 'verify') return route.fulfill({
-          json:{status:'registered', maskedEmail:'a***@jp-mail.invalid', manageToken, confirmationSent}
+          json:{...receipt, maskedEmail:'a***@jp-mail.invalid', manageToken}
         });
         if (action === 'cancel') return route.fulfill({json:{status:'cancelled'}});
         return route.abort();
       });
-      for (const [path, source] of [['/jp/?utm_source=line','line'], ['/jp/who-i-love/','quiz'],
-          ['/jp/?utm_source=sample','jp_website'], ['/jp/?utm_source=X','x']]) {
+      for (const [path, source, result] of [
+        ['/jp/?utm_source=line','line',{status:'registered', confirmationSent:false}],
+        ['/jp/who-i-love/','quiz',{status:'registered'}],
+        ['/jp/?utm_source=sample','jp_website',{status:'registered', confirmationSent:true}],
+        ['/jp/?utm_source=X','x',{status:'already_registered'}]
+      ]) {
+        receipt = result;
         await page.goto(local + path + '#preregister');
         await page.waitForSelector('#preregister[open] .mail-test-note');
         assert.match(await page.innerText('.mail-test-note'), /@jp-mail\.invalid.*半角英数字.*「-」「_」.*1〜32文字/);
         assert.equal(await page.getAttribute('.email-field','placeholder'), 'sora@jp-mail.invalid');
         assert.equal(await page.locator('.preview-code, .mail-preview-note').count(), 0);
-        assert.match(await page.innerText('.mail-consent'), /本人確認.*登録完了.*ストア.*配信開始/);
+        assert.match(await page.innerText('.mail-consent'), /認証コード.*ストア.*配信開始/);
+        assert.doesNotMatch(await page.innerText('.mail-consent'), /登録完了/);
         await page.fill('.email-field', failure ? 'external@example.test' : email);
         await page.check('.mail-agree');
         await page.click('.request-code');
@@ -105,16 +121,15 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await page.inputValue('.code-field'), '');
         await page.fill('.code-field','712345');
         await page.click('.verify-code');
-        await page.waitForSelector('.mail-confirmation');
+        await checkRegistrationPopup(page, result.status === 'registered' ? '事前登録完了' : '登録済みです',
+          'a***@jp-mail.invalid');
         assert.deepEqual(sent.at(-1), ['POST','1','verify',{challengeId:'challenge', code:'712345'}]);
-        assert.match(await page.innerText('.mail-confirmation'), confirmationSent ? /送信しました/ : /再登録は不要/);
         assert.ok(await page.evaluate(() => !/app_1-A@|712345|b{64}/.test(
           location.href + document.body.innerText + JSON.stringify([sessionStorage, localStorage]))));
         await page.click('.stop-mail');
         await page.click('.confirm-stop');
         await page.waitForSelector('.mail-cancelled');
         assert.deepEqual(sent.at(-1), ['POST','1','cancel',{manageToken}]);
-        confirmationSent = true;
       }
     } finally { await browser.close(); }
   });
@@ -174,7 +189,7 @@ for (const engine of [chromium, webkit]) {
         const action = req.url().slice(api.length);
         const json = {
           send:{challengeId:'release', expiresIn:600, retryAfter:60},
-          verify:{status:'registered', maskedEmail:'a***@example.test',manageToken,confirmationSent:true},
+          verify:{status:'registered', maskedEmail:'a***@example.test',manageToken,confirmationSent:false},
           cancel:{status:'cancelled'}, unsubscribe:{status:'unsubscribed'}
         }[action];
         posts.push({action, payload:req.postDataJSON(), method:req.method(), headers:await req.allHeaders()});
@@ -188,7 +203,13 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.isChecked('.mail-agree'),false);
       assert.equal(await page.isDisabled('.request-code'),true);
       await page.click('.mail-info summary');
-      assert.match(await page.innerText('.mail-info'), /本人確認.*登録完了.*ストア.*配信開始/);
+      assert.match(await page.innerText('.mail-info'), /認証コード.*ストア.*配信開始/);
+      assert.match(await page.innerText('.mail-info'), /お知らせメールの「配信停止」/);
+      assert.doesNotMatch(await page.innerText('.mail-info'), /登録完了メール|登録完了のご連絡/);
+      const faq = await page.textContent('#faq');
+      assert.match(faq, /認証コード.*「事前登録完了」/);
+      assert.match(faq, /「登録を解除」.*お知らせメールの「配信停止」/);
+      assert.doesNotMatch(faq, /登録完了の?メール/);
       assert.equal(await page.getAttribute('.mail-info a','href'),'mailto:support@lunakoru.com');
       await page.fill('.email-field',email);
       assert.equal(posts.length,0);
@@ -199,8 +220,8 @@ for (const engine of [chromium, webkit]) {
       assert.match(await page.innerText('.mail-help'), /register@mail\.lunakoru\.com/);
       await page.fill('.code-field','234567');
       await page.click('.verify-code');
-      await page.waitForSelector('.mail-complete');
-      assert.match(await page.innerText('.mail-confirmation'), /登録完了メールを送信/);
+      await checkRegistrationPopup(page, '事前登録完了', 'a***@example.test');
+      assert.deepEqual(posts.map(p => p.action), ['send', 'verify']);
       assert.match(await page.innerText('.mail-detail'), /別途お手続き/);
       await page.click('.stop-mail');
       await page.click('.confirm-stop');

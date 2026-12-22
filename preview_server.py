@@ -56,7 +56,7 @@ JP_TEST_REQUESTS = {
 }
 JP_TEST_RESPONSES = {
     'send': {'challengeId', 'expiresIn', 'retryAfter'},
-    'verify': {'status', 'maskedEmail', 'manageToken', 'confirmationSent'},
+    'verify': {'status', 'maskedEmail', 'manageToken'},
     'cancel': {'status'},
     'unsubscribe': {'status'},
 }

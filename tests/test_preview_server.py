@@ -160,11 +160,13 @@ class PreviewTest(unittest.TestCase):
         challenge = {'challengeId': 'mail-1', 'expiresIn': 600, 'retryAfter': 60}
         verify = {'challengeId': 'mail-1', 'code': '012345'}
         receipt = {'status': 'registered', 'maskedEmail': 'p***@example.test',
-                   'manageToken': 'opaque', 'confirmationSent': False}
+                   'manageToken': 'opaque'}
         failed = {'error': 'temporarily_unavailable'}
         for action, data, upstream_status, raw, expected, result in (
             ('send', send, 200, dict(challenge, previewCode='012345', email='raw'), 200, challenge),
             ('verify', verify, 200, dict(receipt, code='012345'), 200, receipt),
+            ('verify', verify, 200, dict(receipt, confirmationSent=False), 200, receipt),
+            ('verify', verify, 200, dict(receipt, confirmationSent=True), 200, receipt),
             ('cancel', {'manageToken': 'opaque'}, 200, {'status': 'cancelled'}, 200, {'status': 'cancelled'}),
             ('unsubscribe', {'token': 'a' * 64}, 200, {'status': 'unsubscribed'}, 200, {'status': 'unsubscribed'}),
             ('verify', verify, 400, {'error': 'invalid_code', 'code': '012345'}, 400, {'error': 'invalid_code'}),
