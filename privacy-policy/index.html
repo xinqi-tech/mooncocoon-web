@@ -300,7 +300,7 @@
             <h1>隐私政策</h1>
             <div class="header-meta">
                 <span class="effective-date">生效日期：2026年1月27日</span>
-                <span class="effective-date">更新日期：2026年12月13日</span>
+                <span class="effective-date">更新日期：2026年12月25日</span>
             </div>
             <p><a href="en/" lang="en">LunaKoru English privacy policy</a></p>
         </header>
@@ -562,7 +562,7 @@
                 <p>经去标识化处理的个人信息，且接收方无法复原并识别信息主体的，不属于个人信息的对外共享、转让或披露，我们可依法使用此类数据。</p>
 
                 <h3>5. 接入的第三方 SDK 和登录服务清单</h3>
-                <p>为保障 App 功能实现与安全稳定运行，我们在 Android 版中接入了下列第（1）至（9）项 SDK。iOS 版的微信和 Apple 登录服务见第（10）、（11）项。我们会对第三方获取信息的行为进行严格约束，要求其按照本政策及相关法律法规处理您的个人信息。</p>
+                <p>为保障 App 功能实现与安全稳定运行，国内 Android 版根据设备和应用版本使用下列第（1）至（10）项 SDK。iOS 版的微信和 Apple 登录服务见第（11）、（12）项。我们会对第三方获取信息的行为进行严格约束，要求其按照本政策及相关法律法规处理您的个人信息。</p>
 
                 <h4 id="sdk-alipay">（1）APP支付客户端SDK</h4>
                 <ul>
@@ -616,7 +616,7 @@
                     <li><strong>使用目的：</strong>实现消息推送、推送送达及点击统计，其中 GAID 用于生成脱敏设备标识以支持消息推送</li>
                     <li><strong>收集信息范围：</strong>设备标识符（OAID、UMID、Android ID、GAID）、推送注册标识、设备型号、操作系统版本、网络信息（IP 地址、网络类型）、应用版本信息及推送消息相关信息</li>
                     <li><strong>初始化时机：</strong>仅在您同意本隐私政策后初始化并开始收集</li>
-                    <li><strong>厂商推送通道：</strong>为在对应品牌设备上实现离线消息推送，集成华为、小米、OPPO、vivo 推送服务，将处理设备标识符、推送 token 等必要信息；小米、OPPO、vivo 的具体信息另列于本清单</li>
+                    <li><strong>厂商推送通道：</strong>为在应用退出后发送通知，我们使用华为、小米、OPPO、vivo 或荣耀的推送服务，处理设备标识符、推送注册标识等必要信息。小米、OPPO、vivo 和<a href="#sdk-honor-push">荣耀</a>的具体信息另列于本清单</li>
                     <li><strong>SDK 隐私政策链接：</strong><a href="https://www.umeng.com/page/policy" target="_blank" rel="noopener noreferrer">友盟+消息推送SDK隐私政策</a></li>
                 </ul>
 
@@ -667,7 +667,17 @@
                     <li><strong>SDK 隐私政策链接：</strong><a href="https://developer.taptap.cn/docs/sdk/start/agreement/" target="_blank" rel="noopener noreferrer">TapTap 开发者服务 SDK（TapSDK）隐私政策</a></li>
                 </ul>
 
-                <h4 id="sdk-wechat-ios">（10）微信 OpenSDK（iOS）</h4>
+                <h4 id="sdk-honor-push">（10）荣耀推送SDK</h4>
+                <ul>
+                    <li><strong>SDK 名称：</strong>荣耀推送SDK</li>
+                    <li><strong>开发者：</strong>深圳荣耀软件技术有限公司</li>
+                    <li><strong>使用目的与场景：</strong>在支持荣耀推送的设备上注册系统推送通道，以便您在月光茧处于后台或退出后仍能收到消息通知</li>
+                    <li><strong>收集信息范围与处理方式：</strong>荣耀在服务器上处理设备标识符（AAID、PushToken）和应用信息（应用标识 APPID、应用包名）</li>
+                    <li><strong>注册时机：</strong>在已启用荣耀推送的版本中，您同意本隐私政策且友盟推送注册成功后，月光茧才会发起荣耀推送注册</li>
+                    <li><strong>SDK 隐私声明：</strong><a href="https://developer.honor.com/cn/docs/11002/guides/sdk-data-security" target="_blank" rel="noopener noreferrer">荣耀推送SDK隐私声明</a></li>
+                </ul>
+
+                <h4 id="sdk-wechat-ios">（11）微信 OpenSDK（iOS）</h4>
                 <ul>
                     <li><strong>开发者：</strong>深圳市腾讯计算机系统有限公司</li>
                     <li><strong>SDK 版本：</strong>2.1.0</li>
@@ -676,7 +686,7 @@
                     <li><strong>相关说明：</strong><a href="https://support.weixin.qq.com/cgi-bin/mmsupportacctnodeweb-bin/pages/RYiYJkLOrQwu0nb8" target="_blank" rel="noopener noreferrer">微信 Open SDK 个人信息处理规则</a></li>
                 </ul>
 
-                <h4 id="sign-in-with-apple">（11）通过 Apple 登录（iOS）</h4>
+                <h4 id="sign-in-with-apple">（12）通过 Apple 登录（iOS）</h4>
                 <ul>
                     <li><strong>服务提供方：</strong>Apple。月光茧使用 iOS 系统提供的登录服务（AuthenticationServices）。</li>
                     <li><strong>处理时机与目的：</strong>您选择通过 Apple 登录后，系统会请求您的授权。我们使用一次性校验信息、身份令牌和授权码核实授权结果，使用应用专属用户标识识别和绑定账号。</li>
