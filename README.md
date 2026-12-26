@@ -1,5 +1,11 @@
 # 月光茧官网 (mooncocoon-web)
 
+## Google Play 内部分享固定入口
+
+官网固定入口为 `https://www.lunakoru.com/android-test/`。每次在 Google Play Console 的 Internal app sharing 上传新版后，将新生成的完整下载链接填入 `android-test/target.json` 的 `url` 字段并发布该文件。页面每次访问都请求最新配置，然后跳转到 Google Play；网络或配置异常时留在官网提示稍后重试。不要在分享链接中添加本页的任意跳转参数。
+
+该入口只更新用户最终打开的下载链接，不会让 Google Play 的旧分享链接自动更新，也不会解除每条内部分享链接的下载人数和有效期限制。目标版本应先在 Play Console 确认可下载，再切换官网配置。
+
 ## iPhone 微信回跳
 
 回跳入口为 `https://www.lunakoru.com/wechat/`，官网的浏览器提示页位于 `wechat/index.html`。域名关联 JSON 只覆盖 `/wechat/*`，供 iPhone 将微信回跳交给月光茧。

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06142f">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>LunaKoru Android test</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #06142f; color: #f6fbff; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 20%, #213b62, #06142f 65%); }
+    main { width: min(100%, 440px); padding: 32px 28px; border: 1px solid #557095; border-radius: 24px; background: #102343; text-align: center; }
+    h1 { margin: 0 0 14px; font-size: 25px; font-weight: 600; }
+    p { line-height: 1.6; color: #dceaf8; }
+    a { color: #c7e5ff; }
+    #download { display: inline-block; margin-top: 12px; padding: 13px 20px; border-radius: 12px; background: #c7e5ff; color: #06142f; font-weight: 700; text-decoration: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>LunaKoru Android test</h1>
+    <p id="status" role="status">Opening the latest test build…</p>
+    <a id="download" rel="noreferrer" hidden>Open in Google Play</a>
+    <noscript><p>Enable JavaScript to open the test download.</p></noscript>
+    <p><a href="/">LunaKoru home</a></p>
+  </main>
+  <script src="redirect.js"></script>
+</body>
+</html>
