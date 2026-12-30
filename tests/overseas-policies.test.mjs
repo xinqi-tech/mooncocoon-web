@@ -30,7 +30,7 @@ for (const lang of ['ja', 'en']) {
       assert.ok(html.includes('href="../' + (lang === 'ja' ? 'en' : 'ja') + '/"'))
       assert.doesNotMatch(html, /\/jp\/privacy|<script\b|\[Google|\[Apple/)
       for (const [, link] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-        const target = new URL(link, link.startsWith('../../account-deletion/') ? url : draft)
+        const target = new URL(link, link.startsWith('../../account-deletion/') || link === '../../user-agreement/policy.css' ? url : draft)
         if (target.protocol === 'file:') {
           if (target.pathname.endsWith('/')) target.pathname += 'index.html'
           assert.ok(existsSync(target), link)
@@ -47,5 +47,19 @@ test('account deletion keeps SMS and email alongside overseas identity verificat
     for (const term of ['Google', 'LINE', 'Apple', 'iOS', 'mailto:techxinqi@gmail.com']) assert.ok(html.includes(term))
     assert.match(html, /six-digit|6 位验证码/)
     assert.match(html, /No linked phone number|未绑定手机号/)
+  }
+})
+
+test('Japanese drafts use the Chinese production layout and remain review-only', () => {
+  for (const doc of ['user-agreement', 'privacy-policy']) {
+    const cn = readFileSync(new URL('../' + doc + '/index.html', import.meta.url), 'utf8')
+    const ja = readFileSync(new URL('./policy-review/' + doc + '/ja/index.html', import.meta.url), 'utf8')
+    for (const html of [cn, ja]) {
+      assert.ok(html.includes('/user-agreement/policy.css"'))
+      for (const part of ['container', 'brand', 'header-meta', 'effective-date', 'content', 'intro', 'contact-card']) {
+        assert.ok(html.includes('class="' + part + '"'), doc + ' ' + part)
+      }
+    }
+    assert.doesNotMatch(ja, /account-deletion\/style\.css|上海灵契|生效日期/)
   }
 })

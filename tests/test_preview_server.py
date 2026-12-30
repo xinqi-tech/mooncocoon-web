@@ -267,7 +267,7 @@ class PreviewTest(unittest.TestCase):
                     self.assertEqual(self.request('GET', route + 'index.html')[1], html)
                     self.assertIn(f'<html lang="{language}">'.encode(), html)
                     self.assertIn(f'href="https://www.lunakoru.com{route}"'.encode(), html)
-        for stylesheet in ('/app-policy.css', '/account-deletion/style.css'):
+        for stylesheet in ('/app-policy.css', '/account-deletion/style.css', '/user-agreement/policy.css'):
             status, css = self.request('GET', stylesheet)
             self.assertEqual(status, 200, stylesheet)
             self.assertIn(b'{', css)
