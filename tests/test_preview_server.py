@@ -250,23 +250,36 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn(b'Draft', html)
         self.assertEqual(html, (Path(preview.__file__).parent / 'privacy-policy/en/index.html').read_bytes())
-        for route in ('/user-agreement/ja/', '/privacy-policy/ja/', '/user-agreement/en/',
-                      '/tests/policy-review/privacy-policy/en/', '/app-policy.css'):
+        for route in ('/user-agreement/en/', '/tests/policy-review/privacy-policy/en/', '/app-policy.css'):
             self.assertEqual(self.request('GET', route)[0], 404, route)
 
-    def test_mobile_policy_routes_and_styles(self):
+    def test_japanese_policy_routes_match_in_both_preview_modes(self):
+        for policy_review in (False, True):
+            self.server.policy_review = policy_review
+            for document in ('user-agreement', 'privacy-policy'):
+                route = f'/{document}/ja/'
+                with self.subTest(route=route, policy_review=policy_review):
+                    expected = (Path(preview.__file__).parent / document / 'ja/index.html').read_bytes()
+                    for suffix in ('', 'index.html'):
+                        self.assertEqual(self.request('GET', route + suffix), (200, expected))
+                    self.assertIn(b'<html lang="ja">', expected)
+                    self.assertIn(b'datetime="2026-12-31"', expected)
+                    self.assertNotIn(b'noindex', expected)
+                    self.assertEqual(self.request('GET', '/tests/policy-review' + route)[0], 404)
+            self.assertEqual(self.request('GET', '/user-agreement/policy.css')[0], 200)
+
+    def test_english_policy_review_routes_and_styles(self):
         self.server.policy_review = True
         self.assertEqual(self.request('GET', '/tests/policy-review/privacy-policy/en/')[0], 404)
-        for language in ('ja', 'en'):
-            for document in ('user-agreement', 'privacy-policy'):
-                route = f'/{document}/{language}/'
-                with self.subTest(route=route):
-                    status, html = self.request('GET', route)
-                    self.assertEqual(status, 200)
-                    self.assertIn(b'noindex', html)
-                    self.assertEqual(self.request('GET', route + 'index.html')[1], html)
-                    self.assertIn(f'<html lang="{language}">'.encode(), html)
-                    self.assertIn(f'href="https://www.lunakoru.com{route}"'.encode(), html)
+        for document in ('user-agreement', 'privacy-policy'):
+            route = f'/{document}/en/'
+            with self.subTest(route=route):
+                status, html = self.request('GET', route)
+                self.assertEqual(status, 200)
+                self.assertIn(b'noindex', html)
+                self.assertEqual(self.request('GET', route + 'index.html')[1], html)
+                self.assertIn(b'<html lang="en">', html)
+                self.assertIn(f'href="https://www.lunakoru.com{route}"'.encode(), html)
         for stylesheet in ('/app-policy.css', '/account-deletion/style.css', '/user-agreement/policy.css'):
             status, css = self.request('GET', stylesheet)
             self.assertEqual(status, 200, stylesheet)

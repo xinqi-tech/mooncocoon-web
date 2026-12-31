@@ -7,17 +7,24 @@ for (const lang of ['ja', 'en']) {
     test(doc + '/' + lang + ' describes the overseas app and links to the matching language', () => {
       const url = new URL('../' + doc + '/' + lang + '/index.html', import.meta.url)
       const draft = new URL('./policy-review/' + doc + '/' + lang + '/index.html', import.meta.url)
-      const html = readFileSync(draft, 'utf8')
-      assert.match(html, /name="robots" content="noindex"/)
-      assert.match(html, lang === 'ja' ? /草案・未施行/ : /Draft · Not in effect/)
+      const html = readFileSync(lang === 'ja' ? url : draft, 'utf8')
+      if (lang === 'ja') {
+        assert.match(html, /施行日：<time datetime="2026-12-31">2026年12月31日<\/time>/)
+        assert.doesNotMatch(html, /noindex|草案・未施行|公開前に、|href="[^"]*\/en\//)
+        assert.ok(!existsSync(draft))
+      } else {
+        assert.match(html, /name="robots" content="noindex"/)
+        assert.match(html, /Draft · Not in effect/)
+        if (existsSync(url)) assert.doesNotMatch(readFileSync(url, 'utf8'), /Draft · Not in effect/)
+      }
       assert.doesNotMatch(html, /jp\/app\/(terms|privacy)\//)
       if (doc === 'privacy-policy') {
         for (const term of ['Bugly', 'IDFV', lang === 'ja' ? '生年月日' : 'date of birth']) assert.ok(html.includes(term))
+        if (lang === 'ja') assert.ok(html.includes('移行に伴う情報の取扱いと保存場所は確認中です。'))
       } else {
         assert.ok(html.includes('月の絹'))
         assert.match(html, lang === 'ja' ? /未使用残高/ : /unused balance/)
       }
-      if (existsSync(url)) assert.doesNotMatch(readFileSync(url, 'utf8'), /草案・未施行|Draft · Not in effect/)
       const otherDoc = doc === 'privacy-policy' ? 'user-agreement' : 'privacy-policy'
       assert.ok(html.includes('<html lang="' + lang + '">'))
       assert.ok(html.includes('href="https://www.lunakoru.com/' + doc + '/' + lang + '/"'))
@@ -27,10 +34,11 @@ for (const lang of ['ja', 'en']) {
         assert.ok(html.includes(term), term)
       }
       assert.ok(html.includes('href="../../' + otherDoc + '/' + lang + '/"'))
-      assert.ok(html.includes('href="../' + (lang === 'ja' ? 'en' : 'ja') + '/"'))
+      if (lang === 'en') assert.ok(html.includes('href="../ja/"'))
       assert.doesNotMatch(html, /\/jp\/privacy|<script\b|\[Google|\[Apple/)
       for (const [, link] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-        const target = new URL(link, link.startsWith('../../account-deletion/') || link === '../../user-agreement/policy.css' ? url : draft)
+        const isDraftLink = lang === 'en' && !link.startsWith('../../account-deletion/') && link !== '../ja/'
+        const target = new URL(link, isDraftLink ? draft : url)
         if (target.protocol === 'file:') {
           if (target.pathname.endsWith('/')) target.pathname += 'index.html'
           assert.ok(existsSync(target), link)
@@ -50,10 +58,10 @@ test('account deletion keeps SMS and email alongside overseas identity verificat
   }
 })
 
-test('Japanese drafts use the Chinese production layout and remain review-only', () => {
+test('Published Japanese policies use the Chinese production layout', () => {
   for (const doc of ['user-agreement', 'privacy-policy']) {
     const cn = readFileSync(new URL('../' + doc + '/index.html', import.meta.url), 'utf8')
-    const ja = readFileSync(new URL('./policy-review/' + doc + '/ja/index.html', import.meta.url), 'utf8')
+    const ja = readFileSync(new URL('../' + doc + '/ja/index.html', import.meta.url), 'utf8')
     for (const html of [cn, ja]) {
       assert.ok(html.includes('/user-agreement/policy.css"'))
       for (const part of ['container', 'brand', 'header-meta', 'effective-date', 'content', 'intro', 'contact-card']) {

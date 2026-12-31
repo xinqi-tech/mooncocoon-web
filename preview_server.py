@@ -29,9 +29,8 @@ PUBLIC_ROOTS = {'index.html', 'reservation.js', 'reservation.css', 'app-ui.css',
 
 # The deployment staging script excludes tests/. Only these drafts may overlay public routes.
 REVIEW_ROUTES = {
-    f'/{doc}/{lang}/{suffix}': f'{doc}/{lang}/index.html'
+    f'/{doc}/en/{suffix}': f'{doc}/en/index.html'
     for doc in ('user-agreement', 'privacy-policy')
-    for lang in ('ja', 'en')
     for suffix in ('', 'index.html')
 }
 REVIEW_ROUTES['/app-policy.css'] = 'app-policy.css'
@@ -366,7 +365,7 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--test', action='store_true', help='Enable real SMS and reservation writes to fixed TEST API')
     mode.add_argument('--jp-test', action='store_true', help='Send real app preregistration emails to fixed TEST API on loopback only')
-    parser.add_argument('--policy-review', action='store_true', help='Show draft overseas policies at the app URLs')
+    parser.add_argument('--policy-review', action='store_true', help='Show draft English overseas policies at the app URLs')
     args = parser.parse_args()
     if args.jp_test and (args.policy_review or args.host != '127.0.0.1'):
         parser.error('--jp-test requires 127.0.0.1 without --policy-review')
