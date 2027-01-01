@@ -2,3 +2,24 @@
 .review/
 node_modules/
 package-lock.json
+
+# Japan-only deployment assets. Never commit models, media, packed scenes or their data.
+/jp/attic/*.zip
+/jp/attic/*.mp3
+/jp/attic/*.mp4
+/jp/attic/*.jpg
+/jp/attic/*.webp
+/jp/attic/*.png
+/jp/attic/*.woff2
+/jp/attic/day.html
+/jp/attic/skin.css
+/jp/attic/cubism.js
+/jp/attic/stories.js
+/jp/attic/media.js
+/jp/attic/three.js
+/jp/attic/studio.js
+/jp/attic/soulActor.js
+/jp/attic/frames/
+/jp/attic/day-frames/
+/jp/attic/*.moc3
+/jp/attic/*.json

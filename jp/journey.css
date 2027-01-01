@@ -1,0 +1,79 @@
+/* Use the same orbit art, ring metrics and easing as the original home. */
+@font-face{font-family:"Journey Serif";src:url("./attic/ringSerif.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Journey Sans";src:url("./attic/ringSans.woff2") format("woff2");font-display:swap}
+.journey-loader{
+  --font-serif:"Journey Serif",var(--sans);
+  --font-sans:"Journey Sans",var(--sans);
+  font-family:var(--font-sans);line-height:1.72;
+}
+.journey-loader[hidden]{display:none}
+.journey-loader{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:1;transition:opacity .25s ease,visibility .25s ease}
+.journey-loader.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.loader-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 36%,rgba(120,170,235,0.30),transparent 58%),radial-gradient(circle at 78% 76%,rgba(150,205,255,0.16),transparent 52%),linear-gradient(180deg,#081e48 0%,#06142f 56%,#030d20 100%)}
+.loader-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0))}
+.loader-stage{position:relative;width:320px;height:320px;display:grid;place-items:center}
+.loader-orbit,.loader-textring{position:absolute;inset:0;border-radius:50%;pointer-events:none;will-change:transform}
+.orbit-1{animation:loaderSpin 26s linear infinite}
+.orbit-2{animation:loaderSpinRev 34s linear infinite}
+.loader-textring{animation:loaderSpin 48s linear infinite}
+.loader-orbit svg,.loader-textring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.loader-textring text{fill:rgba(236,247,255,0.62);font-family:var(--font-sans);font-size:12px;letter-spacing:1.8px}
+.orbit-dot{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 8px rgba(180,225,255,0.9))}
+.orbit-bf{position:absolute;width:34px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 12px rgba(205,232,255,0.85));opacity:0.95}
+.loader-ring{position:absolute;width:188px;height:188px;transform:rotate(-90deg);overflow:visible;filter:drop-shadow(0 0 11px rgba(210,236,255,0.92))}
+.loader-ring .rt{fill:none;stroke:rgba(220,240,255,0.16);stroke-width:4}
+.loader-ring .rf{fill:none;stroke:url(#lgrad);stroke-width:4.5;stroke-linecap:round}
+.loader-center{position:relative;display:flex;align-items:baseline;justify-content:center}
+.loader-percent{font-family:var(--font-serif);font-size:46px;font-weight:300;color:#fff;letter-spacing:0.02em;text-shadow:0 0 22px rgba(215,236,255,0.78);font-variant-numeric:tabular-nums;line-height:1}
+.loader-percent i{font-size:20px;font-style:normal;color:rgba(236,247,255,0.74);margin-left:2px}
+.loader-label{font-family:var(--sans);margin-top:48px;font-size:14px;letter-spacing:0.16em;color:rgba(236,247,255,0.66);text-shadow:0 2px 10px rgba(3,13,32,0.7);animation:loaderBreath 3s ease-in-out infinite}
+@keyframes loaderSpin{to{transform:rotate(360deg)}}
+@keyframes loaderSpinRev{to{transform:rotate(-360deg)}}
+@keyframes loaderBreath{0%,100%{opacity:0.55}50%{opacity:0.95}}
+@media (max-width:768px){.loader-stage{width:250px;height:250px}.loader-ring{width:150px;height:150px}.loader-percent{font-size:38px}.loader-percent i{font-size:17px}.loader-textring text{font-size:9.5px;letter-spacing:1.4px}.loader-label{margin-top:34px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){.orbit-1,.orbit-2,.loader-textring{animation:none}.loader-label{animation:none}.journey-loader{transition:opacity .25s ease}}
+@media(max-height:430px){.loader-stage{width:min(60svh,250px);height:min(60svh,250px)}.loader-ring{width:60%;height:60%}.loader-label{margin-top:5svh}.loader-percent{font-size:9svh}}
+
+/* The hero and the interactive film share one viewport and one scroll position.
+   With scripts disabled or the stage unavailable, the PV follows the hero. */
+html.journey-on { scroll-behavior: auto; }
+html.journey-locked { overflow: hidden; }
+.journey-on #journey { height: calc(var(--journey-length) * 100vh); height: calc(var(--journey-length) * 100dvh); }
+.journey-on .journey-window {
+  position: sticky; top: 0; isolation: isolate;
+  height: 100vh; height: 100dvh; background: var(--night-960);
+}
+.journey-on #hero { z-index: 1; opacity: var(--hero-opacity,1); }
+#hero[inert] { pointer-events: none; }
+#journey-frame, .journey-wait { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+#journey-frame[inert] { pointer-events: none; }
+.journey-wait:not([hidden]) {
+  display: grid; place-content: center; text-align: center;
+  font: 400 1.05rem/1.8 var(--serif); color: var(--moon-080);
+  background: var(--night-960) url('../images/bg.png') center / cover;
+}
+.journey-wait a { font: 400 .85rem/2.8 var(--sans); text-underline-offset: .35em; }
+.home.in-journey #site-header { background: linear-gradient(180deg,#030d20a8,transparent); backdrop-filter: none; }
+.home.in-journey #site-header .nav { padding-top: max(10px,env(safe-area-inset-top)); }
+.home.in-journey #site-header[hidden] { display: none; }
+@media(max-width:880px),(max-height:510px){
+  .home.in-journey #site-header .nav-links { display: none; }
+  .home.in-journey #site-header .nav {
+    min-height: 0; flex-wrap: nowrap; padding-block: max(8px,env(safe-area-inset-top)) 8px; gap: 10px;
+  }
+}
+@media(max-width:350px){
+  .home.in-journey .region-switcher button { padding-inline: 8px; }
+  .home.in-journey .wordmark img { margin-left: -5px; }
+}
+
+/* Keep registration tappable when the phone is held sideways. */
+@media(max-height:530px) {
+  .journey-on #hero { padding-bottom: max(4px,env(safe-area-inset-bottom)); }
+  .journey-on #hero .intro { gap: 0; margin: 0; }
+  .journey-on #hero .intro h1 { font-size: 5svh; }
+  .journey-on #hero .register-link { width: 49svh; min-height: 0; font-size: 4.2svh; }
+  .journey-on #hero .gift-link { gap: 1px; font-size: 10px; }
+  .journey-on #hero .gift-link span { width: 30px; height: 30px; }
+  .journey-on #hero .gift-link img { width: 20px; height: 20px; }
+}

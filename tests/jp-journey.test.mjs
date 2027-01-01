@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const source = file => readFileSync(new URL('../jp/' + file, import.meta.url), 'utf8');
+const home = source('index.html');
+const host = source('journey.js');
+
+// Run the shipping handlers. The simulated browser records frame requests and
+// scroll destinations without loading video, WebGL or mail services.
+function browser({hash = '', height = 844, webgl = true} = {}) {
+  const nodes = new Map(), loads = [], timers = new Set();
+  function find(selector) {
+    if (nodes.has(selector)) return nodes.get(selector);
+    const classes = new Set(), attrs = new Map();
+    const node = Object.assign(new EventTarget(), {
+      querySelector: find, querySelectorAll: () => [],
+      classList: Object.assign(classes, {
+        toggle(key, on) { if (on) classes.add(key); else classes.delete(key); },
+        remove: key => classes.delete(key), contains: key => classes.has(key)
+      }),
+      style: {setProperty(key, value) { this[key] = value; }},
+      setAttribute: (key, value) => attrs.set(key, value),
+      hasAttribute: key => attrs.has(key),
+      remove() { this.removed = true; },
+      scrollIntoView() { this.scrolled = true; },
+      pause() { this.paused = true; },
+      click() { this.dispatchEvent(new Event('click', {cancelable: true})); }
+    });
+    nodes.set(selector, node);
+    return node;
+  }
+  const document = Object.assign(find('document'), {
+    documentElement: find('html'), body: find('body'), getElementById: id => find('#' + id)
+  });
+  const viewport = new EventTarget();
+  const world = {
+    document, location: {hash}, scrollY: 0, innerHeight: height, Event, performance,
+    CSS: {supports: () => true}, WebGL2RenderingContext: webgl, Image: class {},
+    MutationObserver: class { observe() {} }, matchMedia: () => ({matches: true}),
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
+    requestAnimationFrame() {}, cancelAnimationFrame() {},
+    addEventListener: viewport.addEventListener.bind(viewport),
+    dispatchEvent: viewport.dispatchEvent.bind(viewport),
+    scrollTo({top}) { world.scrollY = top; viewport.dispatchEvent(new Event('scroll')); }
+  };
+  world.window = world;
+  const journey = find('#journey'), frame = find('#journey-frame');
+  journey.firstElementChild = {clientHeight: height};
+  Object.defineProperty(frame, 'src', {
+    set(src) { loads.push(src); frame.setAttribute('src', src); }
+  });
+  runInNewContext(host, world);
+  const length = journey.style['--journey-length'] * height;
+  journey.offsetHeight = length;
+  return {world, find, frame, loads, length, timers};
+}
+
+test('初回表示と事前登録・FAQ・PVへの直リンクは重いシーンを読み込まない', () => {
+  assert.match(home, /<iframe\b[^>]*id="journey-frame"[^>]*>/);
+  assert.doesNotMatch(home, /<iframe\b[^>]*\bsrc=|<link\b[^>]*href="[^"]*attic\//);
+  assert.match(home, /class="register-link" href="#preregister" aria-haspopup="dialog">事前登録<\/a>/);
+  assert.match(home, /<dialog id="preregister"/);
+  for (const hash of ['', '#preregister', '#faq', '#pv']) {
+    const {world, frame, length, loads, find} = browser({hash});
+    if (hash === '#faq' || hash === '#pv') world.scrollTo({top: length - 104});
+    world.dispatchEvent(new Event('pageshow'));
+    assert.deepEqual(loads, [], hash);
+    assert.ok(frame.inert);
+    assert.ok(!find('#hero').inert);
+    if (hash) assert.ok(find('#loader').removed);
+  }
+});
+
+test('スクロールで一度だけ読み込み、準備ができたら操作を渡す', () => {
+  const {world, frame, find, loads} = browser();
+  world.scrollTo({top: 1});
+  assert.deepEqual(loads, []);
+  world.scrollTo({top: world.innerHeight});
+  assert.deepEqual(loads, ['./attic/index.html']);
+  assert.ok(frame.inert);
+  let stopped = 0;
+  frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop: () => stopped++}};
+  frame.contentDocument = new EventTarget();
+  frame.dispatchEvent(new Event('journey-ready'));
+  assert.equal(frame.inert, false);
+  assert.equal(find('#hero').inert, true);
+  world.scrollTo({top: 0});
+  assert.equal(stopped, 1);
+  assert.equal(find('#hero').inert, false);
+  find('a[href="#modules"]').click();
+  assert.equal(frame.inert, false);
+  assert.equal(loads.length, 1);
+});
+
+test('最初のシーンと最終シーンの位置が親画面のスクロール範囲と一致する', () => {
+  for (const height of [568, 844, 1080]) {
+    const {world, find, frame, length} = browser({height});
+    find('.scroll-hint').click();
+    const first = world.scrollY;
+    frame.id = 'journey-frame';
+    const child = {...world, parent: world, frameElement: frame};
+    child.window = child;
+    runInNewContext(source('attic/timeline.js') + '\n' + source('attic/player.js'), child);
+    child.go(1);
+    assert.equal(world.scrollY, first);
+    child.go(11);
+    assert.ok(Math.abs(length - height - world.scrollY) < 1);
+    // The final call to action must reuse the host registration dialog.
+    let clicked = 0;
+    find('#hero .register-link').addEventListener('click', () => clicked++);
+    child.register({target: {closest: selector => selector === 'a[href="#preregister"]'}, preventDefault() {}});
+    assert.equal(clicked, 1);
+  }
+});
+
+test('WebGL 非対応・初期化エラー・タイムアウトでも既存の機能紹介と予約を利用できる', () => {
+  const unsupported = browser({webgl: false});
+  unsupported.world.scrollTo({top: 1000});
+  assert.deepEqual(unsupported.loads, []);
+  assert.ok(!unsupported.find('html').classList.contains('journey-on'));
+  for (const failure of ['error', 'timeout']) {
+    const {world, find, frame, timers} = browser({hash: '#hero'});
+    world.scrollTo({top: 900});
+    if (failure === 'error') frame.dispatchEvent(new Event('journey-error'));
+    else for (const timer of [...timers]) timer();
+    assert.ok(frame.removed);
+    assert.ok(find('#modules').scrolled);
+    assert.ok(!find('#hero').inert);
+    assert.ok(!find('html').classList.contains('journey-on'));
+  }
+});
+
+test('物語の紹介はその場で切り替わり、試し読みや分岐を開かない', () => {
+  const gallery = source('attic/storyPassage.js');
+  assert.match(gallery, /ArrowLeft/);
+  assert.match(gallery, /ArrowRight/);
+  assert.match(gallery, /onpointermove/);
+  assert.doesNotMatch(gallery, /storyReply|storyLibrary|sp-trial|onclick|Enter['"]/);
+});
+
+test('着せ替えは完成画像だけを読み込み、前のリクエストが遅れても選択を上書きしない', async () => {
+  const images = [], surface = {dataset: {}};
+  class Picture {
+    constructor() { this.naturalWidth = this.naturalHeight = 2592; images.push(this); }
+    async decode() {}
+    removeAttribute() {}
+  }
+  const context = {Image: Picture};
+  runInNewContext(source('attic/portrait.js').replace('export function', 'function'), context);
+  const actor = context.createPortrait({getContext: () => ({drawImage() {}, clearRect() {}})}, surface, () => {});
+  const fit = {role: 1, hair: 2, outfit: 3, color: 4};
+  actor.select(fit);
+  const slow = images[0].onload();
+  actor.select({...fit, color: 8});
+  await images[1].onload();
+  await slow;
+  assert.deepEqual(images.map(i => i.src), ['./frames/1234.webp', './frames/1238.webp']);
+  assert.equal(surface.dataset.rendered, '1238');
+  assert.ok(actor.draw(1, true, 1));
+  assert.equal(actor.draw(1, true, 2), false);
+  actor.select(fit);
+  images[2].onerror();
+  actor.retry(fit);
+  assert.equal(images[3].src, './frames/1234.webp');
+  await images[3].onload();
+  assert.equal(surface.dataset.rendered, '1234');
+});
