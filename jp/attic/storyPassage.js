@@ -35,6 +35,7 @@ function init(){
   <div class="sp-fade"></div>
   <div class="sp-feature">
    <h2 class="sp-heading">彼と巡る、<span>100以上の物語</span></h2>
+   <p class="sp-hint" aria-hidden="true"><span>左右にスワイプ</span><span>左右にドラッグ</span>して物語を選ぶ</p>
    <div class="sp-copy">
     <div class="sp-brow" id="storyKind"></div>
     <h3 id="storyTitle" aria-live="polite"></h3>
@@ -155,12 +156,15 @@ export function drawStories(p,now){
  prev=n;then=now;clock+=quiet?0:dt
  const transition=Math.abs(position-nearest)
  const a=ease(.214,.396,transition)
- const sceneOpacity=ease(6.156,6.68,p)*(1-ease(7.854,7.989,p))
+ const reveal=ease(6.19,6.77,p)
+ if(typeof aperture==='function')aperture(app,reveal,innerWidth<innerHeight?'41% 56%':'47% 58%')
+ const sceneOpacity=(quiet?reveal:ease(0,.42,reveal))*(1-ease(7.886,7.993,p))
  app.style.opacity=sceneOpacity
- app.style.setProperty('--sp-vis',ease(6.6,6.96,p)*(1-ease(7.816,7.91,p)))
+ app.style.setProperty('--sp-vis',ease(6.52,6.86,p)*(1-ease(7.816,7.91,p)))
+ app.style.setProperty('--sp-hint',String(1-ease(.02,.46,Math.abs(swipe))))
  app.style.setProperty('--sp-copy',1-a*.98)
  app.style.setProperty('--sp-slip',((nearest-position)*48).toFixed(2)+'px')
- app.style.setProperty('--sp-flash',String(quiet?0:.38*Math.sin(exit*PI)+.18*Math.sin(entry*PI)))
+ app.style.setProperty('--sp-flash',String(quiet?0:.25*Math.sin(exit*PI)+.10*Math.sin(entry*PI)))
  x=lerp(x,quiet?0:dx,1-Math.exp(-dt*5.5));y=lerp(y,quiet?0:dy,1-Math.exp(-dt*5.5))
  const l=wrap(Math.floor(position))%tones.length,end=wrap(Math.floor(position)+1)%tones.length,blend=ease(.06,.94,position-Math.floor(position))
  const inks=tones[l].map((c,h)=>c.map((v,g)=>lerp(v,tones[end][h][g],blend)))

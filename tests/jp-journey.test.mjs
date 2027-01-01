@@ -43,6 +43,8 @@ function browser({hash = '', height = 844, webgl = true} = {}) {
       setAttribute: (key, value) => attrs.set(key, value),
       hasAttribute: key => attrs.has(key),
       remove() { this.removed = true; },
+      removeAttribute: key => attrs.delete(key),
+      getBoundingClientRect: () => ({top:0,bottom:0}),
       scrollIntoView() { this.scrolled = true; },
       pause() { this.paused = true; },
       click() { this.dispatchEvent(new Event('click', {cancelable: true})); }
@@ -97,7 +99,7 @@ test('スクロールで一度だけ読み込み、準備ができたら操作�
   world.scrollTo({top: 1});
   assert.deepEqual(loads, []);
   world.scrollTo({top: world.innerHeight});
-  assert.deepEqual(loads, ['./attic/index.html']);
+  assert.deepEqual(loads, ['./attic/index.html?v=20270101-3']);
   assert.ok(frame.inert);
   let stopped = 0;
   frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop: () => stopped++}};
@@ -111,6 +113,18 @@ test('スクロールで一度だけ読み込み、準備ができたら操作�
   find('a[href="#modules"]').click();
   assert.equal(frame.inert, false);
   assert.equal(loads.length, 1);
+});
+
+test('アドレスバーや画面の回転で高さが変わっても同じシーンにいる', () => {
+  const {world, find} = browser();
+  const position = 17719 / 844;
+  world.scrollTo({top: 17719});
+  for (const height of [760,390,844]) {
+    find('#journey').firstElementChild.clientHeight = height;
+    world.dispatchEvent(new Event('resize'));
+    assert.ok(Math.abs(world.scrollY - height * position) < 1);
+    assert.ok(find('#hero').inert);
+  }
 });
 
 test('最初のシーンと最終シーンの位置が親画面のスクロール範囲と一致する', () => {
@@ -159,10 +173,27 @@ test('物語の紹介はその場で切り替わり、試し読みや分岐を�
   assert.doesNotMatch(gallery, /storyReply|storyLibrary|sp-trial|onclick|Enter['"]/);
 });
 
+test('途中で止めた場面転換だけをスクロール方向に合わせて完了する', () => {
+  const jumps = [];
+  const child = {
+    matchMedia: () => ({matches:false}), document:{querySelector:()=>null,addEventListener(){}},
+    frameElement: {id:'journey-frame'},
+    addEventListener(){}, innerHeight:900, $(){}, dayFilm:{load(){}}, distanceAt: n => n
+  };
+  child.window = child.parent = child;
+  child.scrollTo = ({top}) => jumps.push(Math.round(top / (.82*900) * 10)/10);
+  runInNewContext(source('attic/player.js'), child);
+  for (const n of [.48, 1, 2.4, 4.2, 6.5, 7.3, 7.91, 8, 7.91, 6.5, 2.4, .48]) {
+    child.settle(n, 0);
+    child.settle(n, 700);
+  }
+  assert.deepEqual(jumps,[1,3,7,8,7.8,6,2,0]);
+});
+
 test('着せ替えは完成画像だけを読み込み、前のリクエストが遅れても選択を上書きしない', async () => {
   const images = [], surface = {dataset: {}};
   class Picture {
-    constructor() { this.naturalWidth = this.naturalHeight = 2592; images.push(this); }
+    constructor() { this.naturalWidth = 4080; this.naturalHeight = 2720; images.push(this); }
     async decode() {}
     removeAttribute() {}
   }
@@ -175,14 +206,14 @@ test('着せ替えは完成画像だけを読み込み、前のリクエスト�
   actor.select({...fit, color: 8});
   await images[1].onload();
   await slow;
-  assert.deepEqual(images.map(i => i.src), ['./frames/1234.webp', './frames/1238.webp']);
+  assert.deepEqual(images.map(i => i.src), ['./frames/hd-1234.webp', './frames/hd-1238.webp']);
   assert.equal(surface.dataset.rendered, '1238');
   assert.ok(actor.draw(1, true, 1));
   assert.equal(actor.draw(1, true, 2), false);
   actor.select(fit);
   images[2].onerror();
   actor.retry(fit);
-  assert.equal(images[3].src, './frames/1234.webp');
+  assert.equal(images[3].src, './frames/hd-1234.webp');
   await images[3].onload();
   assert.equal(surface.dataset.rendered, '1234');
 });

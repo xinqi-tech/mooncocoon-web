@@ -1,7 +1,7 @@
-// These sheets contain nine complete paintings, including the eyelid poses.
+// Six complete poses. The last two close the eyes at the resting head angle.
 // Only the current look and one pending request are kept alive.
 export function createPortrait(canvas, surface, onChange) {
-  const size = 864
+  const size = 1360
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')
   let look = '', shown = '', current, next, last = -1
@@ -20,7 +20,7 @@ export function createPortrait(canvas, surface, onChange) {
     image.onload = async () => {
       try { await image.decode() } catch { return image.onerror?.() }
       if (next !== image) return
-      if (image.naturalWidth !== 3*size || image.naturalHeight !== 3*size) return image.onerror()
+      if (image.naturalWidth !== 3*size || image.naturalHeight !== 2*size) return image.onerror()
       if (shown[0] === id[0]) onChange()
       next = null
       current = image
@@ -33,7 +33,7 @@ export function createPortrait(canvas, surface, onChange) {
       surface.dataset.rendered = shown = ''
       // The original character illustration remains available on slow networks.
     }
-    image.src = './frames/' + id + '.webp'
+    image.src = './frames/hd-' + id + '.webp'
   }
   function paint(frame, alpha) {
     ctx.globalAlpha = alpha
@@ -51,16 +51,18 @@ export function createPortrait(canvas, surface, onChange) {
     draw(time, reduced, role) {
       this.changed = false
       if (!current || shown[0] !== String(role)) return false
-      // A short blink joins two slow, opposing passes of the breathing cycle.
+      // Hold the actual artwork between small pose changes. Never dissolve
+      // across a blink: a translucent second pair of eyes looks out of focus.
       const phase = reduced ? 0 : (time + role * .63) % 4.8
-      const n = phase < 4.5 ? 3*(1-Math.cos(Math.PI*phase/4.5))
-        : phase < 4.63 ? 6+(phase-4.5)/.065 : Math.min(8,(4.8-phase)/.075+6)
-      const frame = Math.min(8, Math.round(n*16)/16)
+      const n = 1.5*(1-Math.cos(Math.PI*phase/4.5))
+      const blend = Math.min(1, Math.max(0, (n%1-.3)*2.5))
+      const frame = phase >= 4.5 ? (Math.abs(phase-4.65)<.07 ? 5 : 4)
+        : Math.floor(n) + Math.round(blend*8)/8
       if (last === frame) return true
       this.changed = true
       last = frame
       ctx.clearRect(0,0,size,size)
-      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalCompositeOperation = frame%1 ? 'lighter' : 'source-over'
       paint(Math.floor(frame),1-frame%1)
       if (frame%1) paint(Math.ceil(frame),frame%1)
       return true

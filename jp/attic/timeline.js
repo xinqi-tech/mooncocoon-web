@@ -2,6 +2,20 @@ const $=id=>document.getElementById(id)
 function seekHost(request,top){
  parent.scrollTo(typeof request==='object'?request:{top,behavior:'instant'})
 }
+// A scroll-driven aperture keeps two faces (or two sets of subtitles)
+// from showing through each other in the middle of a dissolve. The same
+// scroll position gives the same image on the way back.
+function aperture(layer,amount,origin){
+ const iris=amount>0&&amount<1&&!reduced
+ if(iris){
+   const stop=(120*amount-20).toFixed(2)
+   const mask='radial-gradient(ellipse farthest-corner at '+origin+', black '+stop+'%, transparent '+(+stop+20)+'%)'
+   layer.style.maskImage=mask
+   layer.style.webkitMaskImage=mask
+ }else if(layer.style.maskImage||layer.style.webkitMaskImage){
+   layer.style.maskImage=layer.style.webkitMaskImage=''
+ }
+}
 // Shared, reversible scroll timeline. 3..6 represent the 10.4-screen journey;
 // neither the watch nor auto-play creates a second scroll container.
 const travelUnits=10.4/.82
@@ -19,7 +33,7 @@ function beatAt(x){
  return y<=1?7.8+.2*y:8+(y-1)/1.52
 }
 const dayFilm=window.dayFilm=(()=>{
- const layer=$('dayLayer'),frame=$('dayPlayer'),stage=$('stage'),splash=$('sunlit')
+ const layer=$('dayLayer'),frame=$('dayPlayer'),stage=$('stage'),splash=$('sunlit'),promise=$('dayPromise')
  let started=false,front=false,bootAt=0,lastAlpha=-1,enteredAt=0,schedule=0
  function load(){
   if(started)return
@@ -45,7 +59,7 @@ const dayFilm=window.dayFilm=(()=>{
   const inFrame=n>2.1&&n<6.9
   dayFilm.active=inFrame
   const shown=n>=2.46&&n<=6.54
-  const light=edge(2.16,2.67,n)*(1-edge(6.15,6.82,n))
+  const light=edge(2.16,2.67,n)*(1-edge(6.61,6.85,n))
   if(front!==shown){
     front=shown
     stage.inert=front
@@ -62,19 +76,26 @@ const dayFilm=window.dayFilm=(()=>{
   const ready=bootAt?(reduced?1:edge(bootAt,bootAt+380,now)):0
   if(world?.dataset.actor==='failed')frame.style.opacity='1'
   else frame.style.opacity=String(ready)
-  if(lastAlpha!==light){
-    layer.style.opacity=String(light)
-    layer.style.visibility=light>0?'visible':'hidden'
+  const exposure=n<3?light*Math.max(ready,edge(2.39,2.65,n)):light
+  if(lastAlpha!==exposure){
+    aperture(layer,n<3?exposure:1,'68% 37%')
+    layer.style.opacity=String(n<3&&!reduced?edge(.02,.45,exposure):exposure)
+    layer.style.visibility=exposure>0?'visible':'hidden'
     layer.style.pointerEvents=front?'auto':'none'
-    lastAlpha=light
+    lastAlpha=exposure
   }
   if(inFrame){
+    if(promise){
+      const chapter=edge(2.42,2.83,n)*(1-edge(3.035,3.19,n))
+      promise.style.opacity=String(chapter)
+      promise.style.transform=reduced?'none':'translateY('+((1-chapter)*-12)+'px)'
+    }
     const halo=Math.sin(Math.PI*light)
-    const cover=(1-ready)*edge(enteredAt,enteredAt+270,now)
-    splash.style.opacity=String(reduced?0:Math.min(1,halo*.77+cover*.32))
+    const cover=front?(1-ready)*edge(enteredAt,enteredAt+270,now):0
+    splash.style.opacity=String(reduced?0:Math.min(1,halo*.55+cover*.32))
     splash.style.transform='translateX('+((n<3?1:-1)*(light-.5)*23)+'%)'
     frame.style.transform=reduced||light===1?'none':'scale('+(1+.065*(1-light))+')'
-    $('dawnText').style.opacity=String(cover)
+    $('dawnText').style.opacity=String(cover*(1-edge(6.2,6.54,n)))
   }
   return light
  }

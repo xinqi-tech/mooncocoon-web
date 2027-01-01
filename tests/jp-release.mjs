@@ -27,7 +27,8 @@ for (let i = 0; i < 105; i++) assets.add('art-' + i + '.webp');
 for (let i = 0; i < 64; i++) {
   for (let color = 0; color < 9; color++) {
     const filename = i.toString(4).padStart(3, '0') + color + '.webp';
-    for (const folder of ['frames', 'day-frames']) assets.add(folder + '/' + filename);
+    assets.add('frames/hd-' + filename);
+    assets.add('day-frames/hd-' + filename);
   }
 }
 assert.deepEqual(new Set(hashes.keys()), assets, 'Incomplete Japan asset list');
@@ -49,7 +50,7 @@ function visit(dir = '') {
       assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X', f);
       assert.equal(bytes.readUInt32LE(4) + 8, bytes.length, f);
       const dims = [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
-      assert.deepEqual(dims, f.startsWith('frames/') ? [2592, 2592] : [1440, 768], f);
+      assert.deepEqual(dims, f.startsWith('frames/') ? [4080, 2720] : [2880, 1536], f);
     }
     if (/\.(js|html|css)$/.test(f)) {
       const text = bytes.toString();
