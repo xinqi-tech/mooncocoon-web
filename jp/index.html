@@ -33,8 +33,40 @@
   <link rel="stylesheet" href="../jp/registration.css?v=20261220-2">
   <script defer src="../jp/registration.js?v=20261220-2"></script>
   <script defer src="../jp/site.js"></script>
+  <link rel="stylesheet" href="../jp/journey.css">
+  <script defer src="../jp/journey.js"></script>
 </head>
 <body class="creation home">
+  <div class="journey-loader" hidden id="loader" role="progressbar" aria-label="読み込み中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="loader-bg"></div>
+    <div class="loader-stage">
+      <div class="loader-textring" aria-hidden="true">
+        <svg viewBox="0 0 320 320">
+          <defs><path id="lt-circle" d="M160,10 a150,150 0 1,1 -0.1,0"/></defs>
+          <text><textPath href="#lt-circle" startOffset="0" textLength="942" lengthAdjust="spacing">VIRTUAL AND REAL · LOVE WITHOUT BOUNDS · VIRTUAL AND REAL · LOVE WITHOUT BOUNDS · </textPath></text>
+        </svg>
+      </div>
+      <div class="loader-orbit orbit-1" aria-hidden="true">
+        <svg viewBox="0 0 320 320" fill="none"><circle cx="160" cy="160" r="138" stroke="rgba(199,229,255,0.24)" stroke-width="1" stroke-dasharray="3 9"/></svg>
+        <img class="orbit-dot" src="../images/light.png" alt="" style="top:6.9%;left:50%">
+      </div>
+      <div class="loader-orbit orbit-2" aria-hidden="true">
+        <svg viewBox="0 0 320 320" fill="none"><path d="M160,40 A120,120 0 0 1 280,160" stroke="rgba(156,203,255,0.55)" stroke-width="1.5" stroke-linecap="round"/><path d="M160,280 A120,120 0 0 1 40,160" stroke="rgba(156,203,255,0.55)" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <img class="orbit-bf" src="../images/butterfly.png" alt="" style="top:12.5%;left:50%">
+        <img class="orbit-dot" src="../images/light.png" alt="" style="top:50%;left:87.5%;width:10px;height:10px">
+      </div>
+      <svg class="loader-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id="lgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#eaf7ff"/><stop offset="1" stop-color="#bfe3ff"/></linearGradient></defs>
+        <circle class="rt" cx="50" cy="50" r="46"/>
+        <circle class="rf" id="loaderRingFill" cx="50" cy="50" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+        <image id="loaderProgressLight" href="../images/app-ui/reservation-progress-light.png" x="82" y="36" width="28" height="28"/>
+      </svg>
+      <div class="loader-center">
+        <div class="loader-percent"><span id="loaderNum">0</span><i>%</i></div>
+      </div>
+    </div>
+    <div class="loader-label">LunaKoru · 読み込み中</div>
+  </div>
   <a class="skip-link" href="#hero">本文へ移動</a>
   <header id="site-header">
     <nav class="nav" aria-label="メインメニュー">
@@ -58,21 +90,30 @@
     </nav>
   </header>
   <main>
-    <section id="hero" aria-labelledby="main-title">
-      <div class="sky" aria-hidden="true"></div>
-      <img class="hero-logo" src="../images/lunakoru-moon.png" alt="LunaKoru" width="2072" height="994" fetchpriority="high">
-      <div class="intro">
-        <h1 id="main-title">想いは、次元を越えて。</h1>
-        <div class="entry-links">
-          <a class="register-link" href="#preregister" aria-haspopup="dialog">事前登録</a>
-          <a class="gift-link" href="#benefits" aria-label="事前登録特典を見る" aria-haspopup="dialog">
-            <span><img src="../images/app-ui/gift-closed.webp" width="32" height="32" alt=""></span>特典
-          </a>
+    <div id="journey">
+      <div class="journey-window">
+        <section id="hero" aria-labelledby="main-title">
+          <div class="sky" aria-hidden="true"></div>
+          <img class="hero-logo" src="../images/lunakoru-moon.png" alt="LunaKoru" width="2072" height="994" fetchpriority="high">
+          <div class="intro">
+            <h1 id="main-title">想いは、次元を越えて。</h1>
+            <div class="entry-links">
+              <a class="register-link" href="#preregister" aria-haspopup="dialog">事前登録</a>
+              <a class="gift-link" href="#benefits" aria-label="事前登録特典を見る" aria-haspopup="dialog">
+                <span><img src="../images/app-ui/gift-closed.webp" width="32" height="32" alt=""></span>特典
+              </a>
+            </div>
+            <a class="quiz-link" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
+          </div>
+          <a class="scroll-hint" href="#pv" aria-label="紹介映像を見る"><img src="../images/app-ui/down.png" alt=""></a>
+        </section>
+        <iframe id="journey-frame" title="彼と過ごす一日と、ふたりの物語" inert hidden></iframe>
+        <div class="journey-wait" hidden>
+          <p role="status">物語を読み込んでいます…</p>
+          <a href="#pv">紹介映像へ進む</a>
         </div>
-        <a class="quiz-link" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
       </div>
-      <a class="scroll-hint" href="#pv" aria-label="紹介映像を見る"><img src="../images/app-ui/down.png" alt=""></a>
-    </section>
+    </div>
     <section id="pv" aria-labelledby="pvHeading">
       <h2 id="pvHeading" class="pv-title"><span class="pv-title-name">LunaKoru</span><span class="pv-title-intro">の世界へ</span></h2>
       <div class="hero-video" id="pvVideo">

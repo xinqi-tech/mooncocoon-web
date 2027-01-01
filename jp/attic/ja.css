@@ -1,0 +1,49 @@
+/* Use Japanese system glyphs across platforms, including Japanese kanji shared with Chinese. */
+:root:lang(ja){
+ --lk-title:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif;
+ --lk-body:"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans JP","Noto Sans CJK JP",sans-serif;
+ line-break:strict;
+}
+#loader .loader-label,#dawnText{font-family:var(--lk-body)}
+#atelier #who{letter-spacing:.045em}
+#atelier #discover{letter-spacing:.1em}
+#atelier #signature{letter-spacing:.045em}
+#atelier #wardrobe button{letter-spacing:0}
+#atelier #wardrobe #restore{letter-spacing:.04em}
+#atelier #vignette{max-width:23em;letter-spacing:.02em}
+#atelier #turn button{letter-spacing:.05em}
+#stories .sp-heading{letter-spacing:.024em;font-size:min(4.1vw,7.1vh)}
+#stories #storyTitle{letter-spacing:.035em;text-wrap:balance}
+#stories #storyPitch{letter-spacing:.02em}
+#dusk .dx-stereo h2,#dusk .dx-coda h2{letter-spacing:.03em}
+#dusk .dx-coda h2{font-size:min(3.03vw,5.1vh)}
+#dusk .dx-kicker{letter-spacing:.11em}
+#dusk .dx-action,#dusk .dx-coda .dx-action{letter-spacing:.06em}
+#dusk .dx-quote,#dusk .dx-stereo .dx-reason,#dusk .dx-coda p{letter-spacing:.02em}
+#dusk .dx-screen{container-type:inline-size}
+#dusk .dx-caption{position:absolute;z-index:2;bottom:3.2%;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:.25em .68em;
+  background:#030a18d9;color:#fff;font:500 clamp(12px,3.35cqw,38px)/1.45 var(--lk-body);text-align:center;text-wrap:balance;pointer-events:none;border-radius:3px}
+#dusk .dx-caption:empty{display:none}
+#dusk .dx-song b{letter-spacing:.045em}
+@media(max-aspect-ratio:1.05/1){
+ #atelier #who{font-size:min(7.15vw,4.4vh)}
+ #atelier #discover{font-size:min(3.3vw,1.87vh)}
+ #atelier #discover:before,#atelier #discover:after{width:2.3em;margin-inline:.45em}
+ #atelier #signature{font-size:min(3.04vw,1.95vh);gap:.48em;letter-spacing:0}
+ #atelier #wardrobe{font-size:min(3.25vw,1.95vh)}
+ #atelier #unfold{width:7.2em;font-size:min(3.65vw,2.21vh);letter-spacing:.055em;gap:.47em}
+ #stories .sp-heading{font-size:min(6.07vw,3.68vh)}
+ #stories #storyTitle{font-size:min(6.4vw,4.1vh);letter-spacing:.025em}
+ #stories #storyPitch{font-size:min(3.77vw,1.94vh);letter-spacing:0}
+ #dusk .dx-coda h2,#dusk .dx-stereo h2{font-size:min(6.62vw,4.07vh)}
+ #dusk .dx-coda p{font-size:min(3.8vw,2.15vh)}
+ #dusk .dx-stereo .dx-kicker{font-size:min(3.05vw,1.7vh)}
+ #dusk .dx-song b{font-size:min(3.72vw,1.93vh)}
+ #dusk .dx-quote{font-size:min(3.84vw,2vh)}
+}
+@media(max-height:510px) and (min-aspect-ratio:1.05/1){
+ #atelier #signature{font-size:2.65vh}
+ #atelier #unfold{font-size:3.2vh}
+ #dusk .dx-kicker{font-size:2.85vh}
+ #dusk .dx-stereo .dx-reason{font-size:2.82vh}
+}

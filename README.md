@@ -20,6 +20,8 @@ tcb hosting deploy .well-known/apple-app-site-association.json .well-known/apple
 
 ## 日本官网与パートナーカード
 
+日区首页的滚动演出和日文字幕见[日区演出说明](docs/impl/jp-journey.md)。本地完整预览需要单独的日本站成品资源包。在仓库根目录执行 `node tests/jp-release.mjs` 校验资源与发布范围。
+
 在仓库根目录运行 `python3 preview_server.py --port 8769`，访问[日站](http://127.0.0.1:8769/jp/)或[五题测评](http://127.0.0.1:8769/jp/who-i-love/)。商品、其他区域和兑换仍按各自入口验证。日区邮箱演示使用默认回环模式，勿加 `--test`。
 
 - 首页导航和主视觉使用品牌方提供的透明字标 `images/lunakoru-moon.png`，测评导图与商品页仍使用原字标。首页三处「恋愛診断」打开[测评弹窗](http://127.0.0.1:8769/jp/#quiz)，答题、翻卡、编辑与导出在原页面完成。分享的问卷地址也可单独打开。空白创作保留在测评页，三种口吻示例移到功能区下方。
