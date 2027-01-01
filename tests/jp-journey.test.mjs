@@ -7,6 +7,25 @@ const source = file => readFileSync(new URL('../jp/' + file, import.meta.url), '
 const home = source('index.html');
 const host = source('journey.js');
 
+test('日本の公式ドメインで広告パラメータと登録先を保ったまま予約できる', () => {
+  const script = home.match(/<script>([\s\S]+?)<\/script>/)[1];
+  function targets(url) {
+    const urls = [];
+    const location = new URL(url);
+    location.replace = value => urls.push(new URL(value, url).href);
+    runInNewContext(script, {location});
+    return urls;
+  }
+  const link = 'https://www.lunakoru.com/jp/?utm_source=x&c=1%2B2#preregister';
+  for (const base of ['https://lunakoru.com/jp/', 'https://lunakoru.com/jp',
+    'http://www.lunakoru.com/jp/', 'https://www.lunakoru.com/jp']) {
+    assert.deepEqual(targets(base + '?utm_source=x&c=1%2B2#preregister'), [link]);
+  }
+  for (const url of [link, 'http://localhost:8770/jp/', 'https://lunakoru.com.invalid/jp/']) {
+    assert.deepEqual(targets(url), []);
+  }
+});
+
 // Run the shipping handlers. The simulated browser records frame requests and
 // scroll destinations without loading video, WebGL or mail services.
 function browser({hash = '', height = 844, webgl = true} = {}) {
