@@ -193,7 +193,7 @@
     if (position > .06 && inside && !frame.hasAttribute('src')) {
       deadline = setTimeout(fallback, 25000);
       frame.hidden = false;
-      frame.src = './attic/index.html?v=20270101-3';
+      frame.src = './attic/index.html?v=20270101-4';
     }
     const t = Math.max(0, Math.min(1, (position - .17) / .52));
     hero.style.setProperty('--hero-opacity', 1 - t*t*(3 - 2*t));

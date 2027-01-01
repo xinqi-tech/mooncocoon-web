@@ -10,14 +10,39 @@
 #atelier #vignette{min-height:1.8em}
 #atelier #turn button{font-size:clamp(14px,1.07vw,20px);min-height:44px}
 #atelier #wardrobe .tone button{height:100%;padding-block:0}
+/* The chapter sits above both shots so the iris never crops the type. */
+#dayPrelude{
+ position:fixed;inset:0;z-index:9;visibility:hidden;opacity:0;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;touch-action:pan-y pinch-zoom;color:#ffdfaa;
+ background:radial-gradient(ellipse at 65% 30%,#fbb38135,transparent 50%),
+            linear-gradient(165deg,#070f24e6,#19223f91 45%,#0e192ed6 73%,#060e20f5);
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+#dayPrelude svg{
+ width:clamp(110px,min(42vw,24vh),250px);margin-top:-3vh;
+ filter:drop-shadow(0 0 8px #ffb25a9c)
+}
+#dayPrelude time{
+ margin:.6em 0 1.25em;font:400 clamp(15px,2.45vh,30px)/1.2 Georgia,serif;
+ letter-spacing:.2em;text-indent:.2em;font-variant-numeric:tabular-nums
+}
 #dayPromise{
- position:absolute;inset:0 0 auto;margin:0;padding:clamp(80px,12vh,150px) 6vw 12vh;
- text-align:center;pointer-events:none;color:#fffaf3;opacity:0;
- font:400 min(3.15vw,5.8vh)/1.46 var(--lk-title);letter-spacing:.06em;
- background:linear-gradient(#060e21a6,#0a142972 54%,transparent);
- text-shadow:0 2px 12px #160e17a3,0 0 25px #fff3d044
+ margin:0;padding-left:.55em;text-align:center;color:#fffaf3;
+ opacity:var(--letters,1);transform:translateY(calc((1 - var(--letters,1)) * .23em));
+ font:400 min(3.55vw,6.2vh)/1.65 var(--lk-title);letter-spacing:.075em;
+ text-shadow:0 2px 12px #160e17a3,0 0 25px #fff3d055
 }
 #dayPromise span{display:inline-block}
+@media(prefers-reduced-motion:reduce){
+ #dayPrelude{
+  justify-content:flex-start;padding-top:max(66px,11vh);pointer-events:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  background:linear-gradient(#060e21aa,transparent 45%)
+ }
+ #dayPrelude :is(svg,time){display:none}
+ #dayPrelude #dayPromise{font-size:min(5.7vw,3.7vh)}
+}
 #stories .sp-hint{
  margin:1.2em 0 0;color:#d7eaff;letter-spacing:.08em;
  font:400 clamp(12px,min(1vw,2.1vh),17px)/1.5 var(--lk-body);
@@ -58,7 +83,7 @@
  #atelier #wardrobe button{min-height:40px}
  #atelier #wardrobe #restore{font-size:max(.9em,12px);padding-block:5px}
  #atelier #signature{max-width:100%}
- #dayPromise{font-size:min(6.27vw,3.85vh);padding-top:max(68px,11.4vh);padding-bottom:9vh}
+ #dayPromise{font-size:min(7.3vw,4.5vh)}
  #dayPromise span{display:block}
  #stories .sp-heading{font-size:min(6.07vw,3.68vh)}
  #stories #storyTitle{font-size:min(6.4vw,4.1vh);letter-spacing:.025em}
@@ -95,7 +120,7 @@
  #atelier #wardrobe>div:not(.tone) button{padding-block:6px}
  #atelier #turn button{font-size:13px}
  #atelier #discover{font-size:clamp(11px,2.55vh,14px);bottom:20%}
- #dayPromise{padding-top:57px;font-size:min(3.3vw,5.6vh)}
+ #dayPromise{font-size:min(3.6vw,6.35vh)}
 }
 @media(max-height:510px) and (min-aspect-ratio:1.05/1){
  #atelier #signature{font-size:2.65vh}

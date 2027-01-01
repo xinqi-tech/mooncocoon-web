@@ -99,7 +99,7 @@ test('スクロールで一度だけ読み込み、準備ができたら操作�
   world.scrollTo({top: 1});
   assert.deepEqual(loads, []);
   world.scrollTo({top: world.innerHeight});
-  assert.deepEqual(loads, ['./attic/index.html?v=20270101-3']);
+  assert.deepEqual(loads, ['./attic/index.html?v=20270101-4']);
   assert.ok(frame.inert);
   let stopped = 0;
   frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop: () => stopped++}};
@@ -146,6 +146,47 @@ test('最初のシーンと最終シーンの位置が親画面のスクロー�
     child.register({target: {closest: selector => selector === 'a[href="#preregister"]'}, preventDefault() {}});
     assert.equal(clicked, 1);
   }
+});
+
+function dayTransition(reduced = false) {
+  const {world, find} = browser();
+  const child = {...world, parent: world, reduced, startDay() {}};
+  child.window = child;
+  runInNewContext(source('attic/timeline.js'), child);
+  return (beat, now) => {
+    child.dayFilm.show(beat, now);
+    const {visibility, opacity} = find('#dayPrelude').style;
+    return {visible: visibility === 'visible' && +opacity > 0, blocked: find('#dayLayer').inert};
+  };
+}
+
+test('着せ替えから朝に跳んでも一拍だけ章題を読み、時計を操作できる', () => {
+  const show = dayTransition();
+  show(2, 100);
+  assert.deepEqual(show(3, 150), {visible: true, blocked: true});
+  assert.equal(show(3, 1390).visible, true);
+  assert.deepEqual(show(3, 2300), {visible: false, blocked: false});
+  assert.equal(show(2.5, 2450).visible, true);
+  assert.equal(show(2, 2500).visible, false);
+  assert.equal(show(3, 2650).visible, true);
+  assert.deepEqual(show(3.2, 2700), {visible: false, blocked: false});
+  assert.equal(show(3, 2800).visible, false);
+});
+
+test('読み込み中に朝まで進んだ場合だけ章題を補い、日中の復帰を遮らない', () => {
+  const show = dayTransition();
+  assert.deepEqual(show(3, 4000), {visible: true, blocked: true});
+  assert.deepEqual(show(3, 6100), {visible: false, blocked: false});
+  const resume = dayTransition();
+  assert.deepEqual(resume(4, 4000), {visible: false, blocked: false});
+  assert.equal(resume(3, 4500).visible, false);
+});
+
+test('動きを減らす設定では章題を表示したまま時計を操作できる', () => {
+  const show = dayTransition(true);
+  show(2, 100);
+  assert.deepEqual(show(3, 6000), {visible: true, blocked: false});
+  assert.equal(show(3.2, 6100).visible, false);
 });
 
 test('WebGL 非対応・初期化エラー・タイムアウトでも既存の機能紹介と予約を利用できる', () => {
