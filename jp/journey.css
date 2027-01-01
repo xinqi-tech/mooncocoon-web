@@ -53,18 +53,43 @@ html.journey-locked { overflow: hidden; }
   background: var(--night-960) url('../images/bg.png') center / cover;
 }
 .journey-wait a { font: 400 .85rem/2.8 var(--sans); text-underline-offset: .35em; }
+/* The wordmark and the two controls have different widths. Keep the
+   anchor of the five links independent of both, including wide displays. */
+@media(min-width:881px){
+  .home #site-header .nav { position: relative; }
+  .home #site-header .nav-links {
+    position: absolute; inset-inline-start: 50%; transform: translateX(-50%); margin: 0;
+  }
+}
+.home #site-header .nav-links a { padding-block: 0; line-height: 1.4; }
+.home #site-header .nav-links a[aria-current="location"] { background: #e0edff1c; color: white; }
 .home.in-journey #site-header { background: linear-gradient(180deg,#030d20a8,transparent); backdrop-filter: none; }
 .home.in-journey #site-header .nav { padding-top: max(10px,env(safe-area-inset-top)); }
 .home.in-journey #site-header[hidden] { display: none; }
 @media(max-width:880px),(max-height:510px){
-  .home.in-journey #site-header .nav-links { display: none; }
+  .home.in-journey #site-header .nav-links {
+    display: flex; position: static; transform: none; width: auto; order: 0; flex-shrink: 0;
+  }
+  .home.in-journey #site-header .nav-links a:not([href="#preregister"]) { display: none; }
+  .home.in-journey #site-header .nav-links a[href="#preregister"] {
+    padding-inline: 12px; font-size: 12px; letter-spacing: .04em;
+    border: 1px solid #cfe6ff9c; background: linear-gradient(160deg,#edf6ff,#b3d4ff);
+    color: #0b2448; text-shadow: none;
+  }
   .home.in-journey #site-header .nav {
     min-height: 0; flex-wrap: nowrap; padding-block: max(8px,env(safe-area-inset-top)) 8px; gap: 10px;
   }
 }
-@media(max-width:350px){
+@media(max-width:390px){
+  .home.in-journey #site-header .nav { gap: 6px; padding-inline: 10px; }
+  .home.in-journey #site-header .wordmark, .home.in-journey #site-header .wordmark img { width: min(25vw,97px); }
+  .home.in-journey #site-header .nav-links a[href="#preregister"] { padding-inline: 9px; }
   .home.in-journey .region-switcher button { padding-inline: 8px; }
   .home.in-journey .wordmark img { margin-left: -5px; }
+}
+@media(max-height:510px){
+  .home.in-journey #site-header .nav { padding-block: 4px; }
+  .home.in-journey #site-header .wordmark img { width: 94px; }
 }
 
 /* Keep registration tappable when the phone is held sideways. */

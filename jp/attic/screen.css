@@ -237,8 +237,8 @@ html::-webkit-scrollbar{display:none}
 #dusk .dx-kicker i:last-child{transform:scaleX(-1)}
 #dusk h2{color:var(--ink);font:500 clamp(25px,min(3.45vw,5.65vh),77px)/1.36 var(--serif);letter-spacing:.067em;text-wrap:balance;text-shadow:0 2px 15px #0a112188;margin:.32em 0 0}
 #dusk p{font:400 clamp(15px,min(1.41vw,2.39vh),29px)/1.8 var(--serif);letter-spacing:.06em;color:#f3eee7;margin:0;text-wrap:balance;text-shadow:0 2px 12px #020617}
-#dusk .dx-theater{width:min(52vw,99vh);left:32.8%;top:52%;transform:translate(-50%,calc(-50% + var(--dx-lift)));text-align:center}
-#dusk .dx-film{margin:4vh auto 0}
+#dusk .dx-theater{width:min(52vw,92vh);left:32.8%;top:54%;transform:translate(-50%,calc(-50% + var(--dx-lift)));text-align:center}
+#dusk .dx-film{margin:3vh auto 0}
 #dusk .dx-screen{width:100%;position:relative;aspect-ratio:16/9;background:#040711;box-shadow:0 0 0 1px #ffe4b982,0 0 0 5px #0a0b1680,0 0 0 6px #dcbf884d,0 15px 50px #0005,0 0 87px -20px rgba(var(--reel),.7);transition:box-shadow .55s}
 #dusk .dx-screen:before{left:0;z-index:1}
 #dusk .dx-screen video{display:block;width:100%;height:100%;object-fit:contain}
@@ -259,36 +259,68 @@ html::-webkit-scrollbar{display:none}
 #dusk.dx-large .dx-screen:before,#dusk.dx-large .dx-screen:after{display:none}
 #dusk .dx-action{display:inline-flex;line-height:1.35;font-weight:500;letter-spacing:.13em;padding:.73em 1.62em;border:1px solid #f7dfb983;font-size:clamp(14px,min(1.35vw,2.25vh),27px);background:linear-gradient(112deg,#fce9bb1a,#fce9bb06);color:#ffeaca;gap:1em;min-width:10em}
 
-#dusk .dx-stereo{inset:0;--ax:27%;--ay:45%}
-#dusk .dx-object{position:absolute;left:var(--ax);top:var(--ay);width:min(43vw,62vh);aspect-ratio:1380/1580;transform:translate(-50%,-50%);touch-action:pan-y pinch-zoom;background-position:center;background-size:contain;background-repeat:no-repeat;overflow:visible}
-#dusk .dx-object canvas{width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .56s;mask-image:linear-gradient(180deg,transparent,#000 6%,#000 89%,transparent)}
+/* Header, object and transport have independent space. The canvas always
+   has the same projection as the 1380 × 1580 camera, including on rotation. */
+#dusk .dx-stereo{
+ --head:min(8vw,12.3vh);--panel:clamp(174px,25.8vh,270px);
+ left:3.5%;width:48%;top:max(84px,10.5vh);bottom:max(3.4vh,env(safe-area-inset-bottom));
+ display:grid;grid-template-rows:var(--head) minmax(0,1fr) var(--panel);text-align:center
+}
+#dusk .dx-stage{grid-row:2;display:grid;place-items:center;container-type:size;min-height:0;mix-blend-mode:screen}
+#dusk .dx-object{
+ position:relative;width:min(100%,109cqh);height:100%;overflow:visible;touch-action:pan-y pinch-zoom;
+ background-position:center;background-size:contain;background-repeat:no-repeat;transition:none
+}
+#dusk .dx-object canvas{
+ --size:min(108cqw,113cqh);width:var(--size);height:calc(var(--size) * 158 / 138);
+ inset:50% auto auto 50%;transform:translate(-50%,-52%);object-fit:contain;pointer-events:none;
+ opacity:0;transition:opacity .5s,transform .45s ease,filter .4s;
+ mask-image:radial-gradient(ellipse 50% 50%,#000 64%,#000c 78%,transparent)
+}
+#dusk[data-part="2"] .dx-object canvas{
+ --size:min(104cqw,102cqh);transform:translate(-50%,-42%);filter:brightness(.86) saturate(.94);
+ mask-image:linear-gradient(transparent,#000 5%,#000 68%,#000c 76%,transparent 90%),
+  radial-gradient(ellipse 50% 60% at 50% 46%,#000 49%,#000c 71%,transparent);
+ -webkit-mask-composite:source-in;mask-composite:intersect
+}
+@supports not (width:1cqh){
+ #dusk .dx-object{width:100%}
+ #dusk[data-part] .dx-object canvas{--size:min(88vw,40vh)}
+}
 #dusk.dx-loaded .dx-object canvas{opacity:1}
 #dusk .dx-object:after{content:"";width:40px;height:40px;border-radius:50%;border:1px solid #fff5;border-top-color:#fcd491;animation:dxLoad 1.5s linear infinite}
 @keyframes dxLoad{to{rotate:360deg}}
 #dusk.dx-loaded .dx-object:after,#dusk.dx-flat .dx-object:after{display:none}
-#dusk :is(.dx-pick,.dx-record){position:absolute;inset:0;opacity:0;transition:opacity .23s,visibility 0s .24s;visibility:hidden;pointer-events:none;text-align:center}
-#dusk :is(.dx-pick,.dx-record):not([inert]){opacity:1;visibility:visible;transition-delay:.24s}
+#dusk :is(.dx-pick,.dx-record){
+ position:absolute;inset:0;display:grid;grid-template-rows:inherit;
+ opacity:0;transition:opacity .2s,visibility 0s .21s;visibility:hidden;pointer-events:none
+}
+#dusk :is(.dx-pick,.dx-record):not([inert]){opacity:1;visibility:visible;transition-delay:.18s}
 #dusk :is(.dx-pick,.dx-record):not([inert]) :is(button,input){pointer-events:auto}
-#dusk .dx-stereo :is(.dx-kicker,h2,.dx-reason,.dx-why,.dx-open,.dx-controls,.dx-start){position:absolute;left:var(--ax);transform:translate(-50%,-50%);white-space:nowrap;margin:0}
-#dusk .dx-stereo .dx-kicker{top:12%}
-#dusk .dx-stereo h2{top:18%;font-size:min(3vw,5vh)}
-#dusk .dx-stereo .dx-reason,#dusk .dx-stereo .dx-why{top:74%;width:40vw;white-space:normal;text-wrap:balance;font-size:clamp(14px,min(1.33vw,2.22vh),24px);line-height:1.63}
-#dusk .dx-open{top:84%}
-#dusk .dx-controls{top:86%;width:min(32vw,46vh);display:flex;flex-direction:column;align-items:center;gap:1.6vh}
-#dusk .dx-row{width:100%;margin:0;gap:1.2em}
+#dusk .dx-stereo .dx-lead{grid-row:1;align-self:center}
+#dusk .dx-stereo .dx-lead .dx-kicker{position:relative;white-space:nowrap}
+#dusk .dx-lead .dx-kicker:before{opacity:.76}
+#dusk .dx-stereo h2{margin:.2em 0 0;font-size:min(3vw,4.8vh)}
+#dusk .dx-stereo .dx-kicker,#dusk .dx-stereo h2{text-shadow:0 1px 10px #010416,0 0 28px #040c23}
+#dusk .dx-panel,#dusk .dx-controls{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.3vh,17px)}
+#dusk .dx-panel{grid-row:3;min-width:0}
+#dusk .dx-stereo :is(.dx-reason,.dx-why){width:min(100%,27em);font-size:clamp(14px,min(1.33vw,2.18vh),24px);line-height:1.55;text-wrap:balance}
+#dusk .dx-stereo .dx-why{font-size:clamp(17px,min(1.76vw,2.65vh),34px)}
+#dusk :is(.dx-controls,.dx-voicebar){width:min(94%,max(310px,min(33vw,51vh)))}
+#dusk .dx-row{width:100%;margin:0;gap:clamp(11px,1.3vw,24px)}
 #dusk .dx-song{text-align:left;flex:1;display:grid;min-width:0;align-items:center}
-#dusk .dx-song b{font:500 min(1.28vw,2.23vh) var(--serif);letter-spacing:.14em}
-#dusk .dx-song input{width:100%;height:21px}
-#dusk .dx-round{border-radius:50%;border:1px solid #ffebc981;width:2.46em;height:2.46em}
-#dusk .dx-swap{font:400 clamp(13px,1.04vw,22px) var(--sans);letter-spacing:.06em;color:#ffebcc}
-#dusk .dx-voicebar{position:absolute;top:81.5%;left:var(--ax);transform:translate(-50%,-50%);display:flex;width:min(31vw,49vh);gap:15px;align-items:center;font:14px Georgia;color:#f3e4cd}
-#dusk .dx-start{top:89.5%}
+#dusk .dx-song b{font:500 clamp(14px,min(1.28vw,2.1vh),22px) var(--serif);letter-spacing:.14em}
+#dusk .dx-song input{width:100%;height:22px}
+#dusk .dx-round{border-radius:50%;border:1px solid #ffebc981;width:2.35em;height:2.35em;min-width:36px;min-height:36px}
+#dusk .dx-swap{font:400 clamp(13px,1.04vw,20px) var(--sans);letter-spacing:.06em;color:#ffebcc;min-height:38px}
+#dusk .dx-voicebar{display:flex;gap:1em;align-items:center;font:clamp(13px,1.55vh,18px) Georgia;color:#f3e4cd;font-variant-numeric:tabular-nums}
+#dusk .dx-stereo .dx-action{flex-shrink:0}
 #dusk .dx-coda{left:8vw;top:50%;transform:translateY(-50%);text-align:left}
 #dusk .dx-coda .dx-kicker{justify-content:flex-start}
 #dusk .dx-coda p{margin:1.35em 0 2em}
 #dusk[data-part="3"] .dx-book{visibility:hidden}
 #dusk .dx-coda .dx-action{background:#ffedce;color:#29202d;border-radius:28px}
-@media(max-aspect-ratio:1.04/1){
+@media(max-aspect-ratio:1.05/1){
  #dusk .dx-top{left:5.8vw;right:5.8vw;top:max(2.66vh,env(safe-area-inset-top));font-size:clamp(12px,2.65vw,15px)}
  #dusk .dx-logo{font-size:clamp(18px,4.72vw,29px)}
  #dusk .dx-logo small{font-size:6px;letter-spacing:.27em;margin-top:2px}
@@ -300,53 +332,53 @@ html::-webkit-scrollbar{display:none}
  #dusk .dx-bloom{background:radial-gradient(ellipse 81% 47% at 50% 65%,rgba(var(--reel),.44),transparent 92%)}
  #dusk h2{font-size:min(6.75vw,4.55vh);letter-spacing:.032em}
  #dusk .dx-kicker{font-size:clamp(11px,min(3.25vw,1.85vh),19px)}
- #dusk .dx-theater{width:min(92vw,90vh);left:50%;top:65%}
+ #dusk .dx-theater{width:min(91vw,77vh);left:50%;top:61%}
+ #dusk .dx-theater h2{font-size:min(5.9vw,4.3vh);letter-spacing:.025em}
  #dusk .dx-film{margin-top:3.5vh}
  #dusk .dx-bar{gap:8px;margin-top:1vh;font-size:16px}
  #dusk .dx-bar button{min-width:30px;min-height:40px}
  #dusk .dx-bar time{font-size:12px}
  #dusk p{font-size:min(4.1vw,2.4vh)}
  #dusk .dx-quote{margin-top:1.5vh}
- #dusk .dx-stereo{--ax:50%;--ay:52.4%}
- #dusk .dx-stereo .dx-kicker{top:29.2%}
- #dusk .dx-stereo h2{top:34.3%;font-size:min(6.75vw,4.02vh)}
- #dusk .dx-object{width:min(94vw,47vh)}
- #dusk .dx-stereo .dx-reason,#dusk .dx-stereo .dx-why{width:89%;top:74%;font-size:min(3.78vw,2vh);line-height:1.5}
- #dusk .dx-controls{width:min(79vw,49vh);top:86.8%}
- #dusk .dx-song b{font-size:clamp(14px,1.92vh,22px)}
- #dusk .dx-voicebar{width:76vw}
+ #dusk .dx-stereo{
+  --head:9.6vh;--panel:clamp(155px,23vh,265px);
+  top:clamp(19vh,41vh - 118px,28vh);left:5%;width:90%;bottom:max(3vh,env(safe-area-inset-bottom))
+ }
+ #dusk .dx-stereo h2{font-size:min(6.6vw,4vh)}
+ #dusk .dx-stereo .dx-panel .dx-reason{font-size:min(3.84vw,2.25vh);line-height:1.5}
+ #dusk .dx-stereo .dx-why{font-size:min(4.8vw,2.45vh)}
+ #dusk .dx-row{font-size:16px}
+ #dusk .dx-panel :is(.dx-voicebar,.dx-controls){width:min(90%,54vh)}
  #dusk .dx-coda{top:79%;left:0;width:100%;text-align:center}
  #dusk .dx-coda .dx-kicker{justify-content:center}
  #dusk .dx-coda p{margin:.65em 0 1.3em}
 }
-@media(max-height:600px) and (min-aspect-ratio:1.04/1){
- #dusk .dx-theater{width:min(51vw,88vh);left:30%;top:55%}
+@media(max-height:600px) and (aspect-ratio > 1.05/1){
+ #dusk .dx-theater{width:min(56vw,77vh);left:32%;top:56%}
+ #dusk .dx-film{margin-top:2vh}
  #dusk .dx-bar{margin-top:1vh}
- #dusk .dx-bar button{min-height:23px}
+ #dusk .dx-bar button{min-height:28px}
  #dusk h2{font-size:5.5vh}
- #dusk .dx-stereo{--ax:32%}
- #dusk .dx-stereo .dx-reason,#dusk .dx-stereo .dx-why{font-size:3.1vh}
- #dusk .dx-row{font-size:3.8vh}
+ #dusk .dx-theater h2{font-size:min(3.6vw,4.8vh);margin-top:.1em;letter-spacing:.02em}
+ #dusk .dx-theater .dx-quote{font-size:clamp(12px,3.2vh,16px);margin-top:.6vh}
+ #dusk .dx-stereo{
+  left:4%;width:92%;top:max(59px,13vh);bottom:3vh;
+  grid-template-columns:44% 56%;grid-template-rows:minmax(0,1fr)
+ }
+ #dusk .dx-stereo .dx-stage{grid-area:1/1}
+ #dusk .dx-stereo :is(.dx-pick,.dx-record){
+  inset:0 0 0 44%;grid-template-rows:auto auto;align-content:center;row-gap:clamp(8px,3vh,18px)
+ }
+ #dusk .dx-stereo .dx-panel{grid-row:2;gap:1.4vh}
+ #dusk .dx-stereo .dx-lead .dx-kicker{font-size:clamp(10px,2.7vh,15px)}
+ #dusk .dx-stereo h2{font-size:min(4.1vw,5.8vh)}
+ #dusk .dx-stereo .dx-panel :is(.dx-reason,.dx-why){font-size:clamp(12px,min(2.15vw,3.45vh),18px)}
+ #dusk .dx-stereo .dx-panel .dx-action{width:clamp(173px,43vh,245px);font-size:clamp(13px,3.3vh,17px)}
+ #dusk .dx-stereo .dx-panel .dx-controls{gap:1vh}
+ #dusk .dx-row{font-size:15px}
+ #dusk .dx-row .dx-song b{font-size:13px}
  #dusk .dx-action{padding:.42em 1.42em;font-size:3.3vh}
-}
-/* Fade only the spare space around the stage so that the glow reaches into
-   the room, while the whole disc and the microphone stay sharp. */
-#dusk .dx-object canvas{mask-image:radial-gradient(ellipse 50% 49% at 50% 50%,#000 60%,#000c 76%,transparent 100%)}
-#dusk[data-part="2"] .dx-object canvas{mask-image:radial-gradient(ellipse 50% 50% at 50% 49%,#000 57%,#000b 75%,transparent 100%)}
-#dusk .dx-stereo{--ay:44.6%}
-#dusk .dx-object{width:min(41vw,55.5vh);transition:top .48s,width .48s}
-#dusk[data-part="2"] .dx-object{width:min(43vw,53vh);top:51%}
-#dusk .dx-why{color:var(--gold)}
-#dusk .dx-voicebar{font-variant-numeric:tabular-nums}
-#dusk .dx-stereo .dx-why{font-size:clamp(18px,min(1.76vw,2.7vh),38px)}
-#dusk .dx-stereo .dx-kicker,#dusk .dx-stereo h2{text-shadow:0 1px 10px #010416,0 0 28px #040c23}
-@media(max-aspect-ratio:1.04/1){
- #dusk .dx-stereo{--ay:52.6%}
- #dusk .dx-object{width:min(92vw,42.7vh)}
- #dusk[data-part="2"] .dx-object{width:min(94vw,40vh);top:57.8%}
- #dusk .dx-stereo .dx-why{top:75%;font-size:min(4.8vw,2.45vh)}
- #dusk .dx-stereo .dx-reason{top:74%}
- #dusk .dx-film{margin-top:3vh}
+ #dusk:is([data-part="1"],[data-part="2"]) .dx-vignette{background:linear-gradient(90deg,#070d1b9e 25%,#070d1bd4 70%,#070d1bbb)}
 }
 /* The campaign is visible and the real reservation link usable as soon as
    the first screen is parsed, before the later chapters initialize. */
@@ -367,7 +399,7 @@ html::-webkit-scrollbar{display:none}
  #dusk .dx-bar{gap:clamp(4px,1.65vw,10px)}
 }
 @media(max-aspect-ratio:1.04/1){
- #dusk:is([data-part="1"],[data-part="2"]) .dx-vignette{background:linear-gradient(#0409198a,transparent 12%,transparent 20%,#05091765 29%,#060b19bb 37%,transparent 48%,#070d1a)}
+ #dusk:is([data-part="1"],[data-part="2"]) .dx-vignette{background:linear-gradient(#0409198a,transparent 12%,transparent 17%,#0509178c 27%,#060b19bb 35%,transparent 48%,#070d1a)}
 }
 
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:auto}

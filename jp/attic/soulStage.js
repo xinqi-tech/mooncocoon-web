@@ -1,30 +1,35 @@
-import {drawStories} from './storyPassage.js'
+import {drawStories} from './storyPassage.js?v=20270101-3'
 // A single scroll clock controls the cut, the push through the stone and
 // the pullback. A click plays that same path, so a wheel can take over.
 import * as T from './three.js'
 import {optics, pigments,vertex,light} from './soulOptics.js'
-import {createPortrait} from './portrait.js'
+import {createPortrait} from './portrait.js?v=20270101-3'
 const root=$('atelier'),surface=$('stoneLight'),canvas=$('figure'),picker=$('picker'),panel=$('couture'),main=$('stage')
 const clamp=x=>Math.min(1,Math.max(0,x)),S=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,k)=>a+(b-a)*k
 const stationary=matchMedia('(prefers-reduced-motion: reduce)').matches
 const U=value=>({value}),pointer={x:0,y:0,dx:0,dy:0}
 let actor,portrait,ready=false,prior,foldTex,tick=0,foldStart=-8
-let view,renderer,studio,cam,uni,oldW,oldH,last=0,k=0,hover=-1,flight=null,expanded=false,phase=0
+let view,renderer,studio,cam,uni,oldW,oldH,oldScale,last=0,k=0,hover=-1,flight=null,expanded=false,phase=0
 let snapAt=0,snapFrom=0,direction=0,scrubbing=false,wasVisible=false,attempted=false,fromClick=false
-const base=[["墨玉","月影に秘めた愛","闇が君に近づくなら、僕が君と闇の間に立つ。","法医学者","#b2d5ff"],["琥珀","陽だまりの直球","ゴールで君が待っててくれるなら、俺は絶対に負けない。","体育系大学院生","#ffcf80"],["紫翎","夕風の駆け引き","俺は君を振り回す厄介者で、君の解毒剤でもある。","バーテンダー","#d9b7ff"],["翡","灯りの下で育つ恋","白黒の世界に色をくれたのは君だ。僕にとって、君は現像液なんだよ。","フリーの写真家","#95edd2"]]
+const base=[
+ ["墨玉","無口で一途","寒くない？　……手、貸して。","法医学者","#b2d5ff"],
+ ["琥珀","まっすぐで情熱的","君が待ってるなら、走って帰るよ！","体育系の大学院生","#ffcf80"],
+ ["紫翎","いたずら好き","君に花を贈るのに、口実がいる？","バーテンダー","#d9b7ff"],
+ ["翡","穏やかで繊細","この光、君にも見せたかったんだ。","フリーの写真家","#95edd2"]
+]
 const anchors2D=[[.207,-.01],[.065,.019],[.003,-.193],[.013,-.351]]
 const shades=[0,7,4,6]
 const wardrobes=base.map((_,i)=>({role:i,hair:i,outfit:i,color:shades[i]})),over=base.map(()=>0)
 const stills=['../../who-i-love/assets/4016ca2a828c6ef9.webp','../../who-i-love/assets/a6fc67e23964d1c9.webp','../../who-i-love/assets/8a10a26f10b69bbe.webp','../../who-i-love/assets/d55ae03727e53aa2.webp'].map(f=>{let im=new Image;im.src=f;return tex(im)})
-const neutral='心惹かれる魂を選んで'
-picker.innerHTML='<div id="choices" role="group" aria-label="魂を選ぶ"></div><p id="discover" aria-live="polite">'+neutral+'</p><h2 id="who">どんな彼に出会いたい<span>？</span></h2>'
+const neutral='気になる魂を選んで'
+picker.innerHTML='<div id="choices" role="group" aria-label="魂を選ぶ"></div><p id="discover" aria-live="polite">'+neutral+'</p><h2 id="who">性格も、見た目も、あなた好みに。</h2>'
 const row=(name,key,items)=>'<div role="group" aria-label="'+name+'"><b>'+name+'</b>'+items.map((item,i)=>'<button data-fit="'+key+'" value="'+i+'">'+item+'</button>').join('')+'</div>'
 const palette=['月白','ミント','ミストブルー','桜色','藤色','緋色','淡い金色','栗色','墨色']
 const colors=['#eeeef4','#93dac3','#82a8d6','#f39bac','#a976d8','#c64350','#e4c380','#794739','#191821']
 panel.innerHTML=`
  <div id="summary"><div id="signature"><i></i><span></span></div>
  <h2 id="chosen" tabindex="-1"></h2><p id="vignette"></p>
- <button id="unfold" aria-controls="wardrobe" aria-expanded="false">着せ替え<i></i></button>
+ <button id="unfold" aria-controls="wardrobe" aria-expanded="false">髪と服を変える<i></i></button>
  <div id="wardrobe" hidden>
  ${row('髪型','hair',['ロング','ショート','横分け','ゆる巻き'])}
  <div class="tone" role="group" aria-label="髪色"><b>髪色</b>${palette.map((item,i)=>'<button aria-label="'+item+'" title="'+item+'" data-fit="color" value="'+i+'" style="--hue:'+colors[i]+'"><i></i></button>').join('')}</div>
@@ -74,7 +79,7 @@ function choose(j,keyboard=false){
  actor?.select(wardrobes[k])
  fromClick=keyboard;snapAt=0
  if(stationary){seekHost(0,unit*2);return}
- flight={at:0,from:1,to:2,duration:3640}
+ flight={at:0,from:Math.max(.9,parent.scrollY/unit),to:2,duration:2470}
 }
 const hits=base.map(([label,token],j)=>{
  const b=document.createElement('button')
@@ -92,7 +97,7 @@ function cancel(){flight=null;snapAt=0}
 function reverse(keyboard){
  cancel();fromClick=keyboard;toggle(false)
  if(stationary)seekHost(0,unit)
- else {let from=Math.max(1,parent.scrollY/unit);flight={at:0,from,to:1,duration:Math.max(100,(from-1)*1850)}}
+ else {let from=Math.max(1,parent.scrollY/unit);flight={at:0,from,to:1,duration:Math.max(100,(from-1)*1260)}}
 }
 $('again').onclick=e=>reverse(!e.detail)
 $('nextDay').onclick=()=>{cancel();go(3)}
@@ -101,7 +106,8 @@ addEventListener('pointermove',e=>{
  pointer.dx=2*e.clientX/innerWidth-1;pointer.dy=1-2*e.clientY/innerHeight
 },{passive:true})
 addEventListener('wheel',cancel,{passive:true})
-addEventListener('touchstart',()=>{scrubbing=true;cancel()},{passive:true})
+addEventListener('touchstart',()=>{scrubbing=true},{passive:true})
+addEventListener('touchmove',cancel,{passive:true})
 for(const e of ['touchend','touchcancel'])addEventListener(e,()=>{scrubbing=false},{passive:true})
 addEventListener('keydown',e=>{
  if(root.hidden)return
@@ -150,6 +156,13 @@ const silk=light+`varying vec2 v;
    if(real<.5)uv=vec2((uv.x-.5)/ratio+.5,1.-(1.-uv.y)*.445);
    float onImage=step(.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
    vec4 fg=texture2D(person,uv);
+   if(real>.5 && fg.a>.98 && wipe>=.999){
+    // Restore line contrast only inside the opaque drawing, not the rim light.
+    vec2 px=1./vec2(textureSize(person,0));
+    vec3 nearColor=(texture2D(person,uv+px).rgb+texture2D(person,uv-px).rgb+
+      texture2D(person,uv+vec2(px.x,-px.y)).rgb+texture2D(person,uv+vec2(-px.x,px.y)).rgb)*.25;
+    fg.rgb+=clamp((fg.rgb-nearColor)*.37,-.046,.046);
+   }
    float effect=0.;
    if(wipe<.999){
     float edge=(1.-uv.y)+uv.x*.22-wipe*1.58+.16+.022*sin(20.*uv.x);
@@ -254,11 +267,15 @@ function draw(n,now){
  }
  root.hidden=false;wasVisible=true
  const W=innerWidth,H=innerHeight,a=W/H,mobile=a<=1.05
- if(W!==oldW||H!==oldH){
-  renderer.setPixelRatio(Math.min(Math.max(1,devicePixelRatio),2.28,Math.sqrt(2490000/(W*H))))
-  renderer.setSize(W,H,false);oldW=W;oldH=H
+ // Reserve the larger render buffer for the portrait. The prism needs a
+ // smaller one for smooth motion. Switch at its brightest frame.
+ const budget=n>=1.634?6080000:2540000
+ const scale=Math.min(Math.max(1,devicePixelRatio),2.75,Math.sqrt(budget/(W*H)))
+ if(W!==oldW||H!==oldH||scale!==oldScale){
+  renderer.setDrawingBufferSize(W,H,scale)
+  oldW=W;oldH=H;oldScale=scale
  }
- const entry=S(.31,.84,n),fade=1-S(2.68,2.74,n)
+ const entry=S(.46,.84,n),fade=1-S(2.68,2.74,n)
  root.style.opacity=entry*fade
  root.style.pointerEvents=n>.49&&n<2.5?'auto':'none'
  main.classList.toggle('inJewels',n>=.5&&n<2.74)
@@ -269,7 +286,7 @@ function draw(n,now){
  if(n!==snapFrom){direction=Math.sign(n-snapFrom);snapFrom=n;snapAt=now+660}
  if(!stationary&&!scrubbing&&!flight&&snapAt&&now>snapAt&&n>1.076&&n<1.905){
    const target=direction>=0?2:1
-   flight={at:now,from:n,to:target,duration:Math.max(260,Math.abs(target-n)*(target===1?1820:3140))}
+   flight={at:now,from:n,to:target,duration:Math.max(260,Math.abs(target-n)*(target===1?1220:2150))}
    snapAt=0
  }
  if(!flight&&prev===0&&n>1.068&&hover!==-1){k=hover;fit()}
@@ -310,4 +327,8 @@ function draw(n,now){
  surface.dataset.phase=phase.toFixed(3)
  surface.dataset.choice=String(k);surface.dataset.fit=JSON.stringify(wardrobes[k])
 }
-window.jewels={draw,drawStories,wardrobe:()=>({...wardrobes[k]})}
+function resume(delay){
+ if(flight?.at)flight.at+=delay
+ if(snapAt)snapAt+=delay
+}
+window.jewels={draw,drawStories,resume,wardrobe:()=>({...wardrobes[k]})}
