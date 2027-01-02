@@ -225,14 +225,18 @@ test('Regional home and product links remain reachable with single-line labels a
    await page.waitForTimeout(60);
    const compact=region==='jp'&&!product&&width<=550;
    const bounds=await page.locator('.nav').evaluate((nav,compact)=>{
-    const controls=compact?'.wordmark,.region-switcher button,.bgm-toggle':'.nav-links a,.region-switcher button,.bgm-toggle';
+    // This fixture excludes the Japanese film's artwork. When it falls back,
+    // the unavailable chapter links are hidden and FAQ must remain accessible.
+    const fallback=nav.closest('body.home')&&!document.documentElement.classList.contains('journey-on');
+    const controls=compact?'.wordmark,.region-switcher button,.bgm-toggle':
+     fallback?'.nav-links a[href="#faq"],.region-switcher button,.bgm-toggle':'.nav-links a,.region-switcher button,.bgm-toggle';
     return [...nav.querySelectorAll(controls)].every(node=>{const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>0});
    },compact);
    check(bounds,'all regional navigation controls in viewport '+width+' '+region+' '+product);
    if(compact){
     check(await page.locator('.nav-links').isHidden(),'hide chapter index on Japanese phones');
    }else{
-    const singleLine=await page.locator('.nav-links a').evaluateAll(links=>links.every(link=>{
+    const singleLine=await page.locator('.nav-links a:visible').evaluateAll(links=>links.length>0&&links.every(link=>{
      const range=document.createRange();range.selectNodeContents(link.querySelector('span')||link);
      return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size===1;
     }));

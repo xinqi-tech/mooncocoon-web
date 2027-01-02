@@ -31,7 +31,7 @@ function go(n) {
 }
 function notify(name) { frameHost?.dispatchEvent(new Event('journey-' + name)) }
 // The 3D scene is not needed for booking. If this second load fails,
-// let the visitor continue at the original feature section, without a dead scroll area.
+// release the scroll area so the visitor can still reach booking and FAQ.
 function startDay(frame) {
   let done = false
   const deadline = setTimeout(fail, 45000)
@@ -62,7 +62,7 @@ function startDay(frame) {
       observer.observe(world, {attributes:true, attributeFilter:['data-actor']})
       check()
     }, {once:true})
-    frame.src = 'day.html?v=20270101-5'
+    frame.src = 'day.html?v=20270102-3'
   } catch { fail() }
 }
 function dayButton() { return $('dayPlayer').contentDocument?.getElementById('sound') }
@@ -83,8 +83,7 @@ function cancel() {
 function stop() {
   cancel()
   setAmbience(false)
-  dayFilm.active = false
-  $('dayPlayer').contentWindow?.stopJourney?.()
+  dayFilm.leave()
   window.moonShow?.stop()
 }
 function suspend(value) {
@@ -98,7 +97,7 @@ function suspend(value) {
   // Pause the camera rather than cancelling its destination. Otherwise
   // closing registration halfway through the prism leaves both panels inert.
   pausedAt = performance.now()
-  $('dayPlayer').contentWindow?.pauseJourney?.()
+  dayFilm.interrupt()
   if (parent.document.body.classList.contains('in-journey')) {
     parent.scrollTo({top:parent.scrollY,behavior:'instant'})
   }

@@ -89,14 +89,14 @@ function browser({hash = '', height = 844, webgl = true, saveData = false, decod
   return {world, find, frame, loads, length, timers, ready, paint};
 }
 
-test('事前登録・FAQ・機能一覧への直リンクは演出を先読みしない', () => {
+test('事前登録・FAQへの直リンクは演出を先読みしない', () => {
   assert.match(home, /<iframe\b[^>]*id="journey-frame"[^>]*>/);
   assert.doesNotMatch(home, /<iframe\b[^>]*\bsrc=|<link\b[^>]*href="[^"]*attic\//);
   assert.match(home, /class="register-link" href="#preregister" aria-haspopup="dialog">事前登録<\/a>/);
   assert.match(home, /<dialog id="preregister"/);
-  for (const hash of ['#preregister', '#faq', '#modules']) {
+  for (const hash of ['#preregister', '#faq']) {
     const {world, frame, length, loads, find} = browser({hash});
-    if (hash === '#faq' || hash === '#modules') world.scrollTo({top: length - 104});
+    if (hash === '#faq') world.scrollTo({top: length - 104});
     world.dispatchEvent(new Event('pageshow'));
     assert.deepEqual(loads, [], hash);
     assert.ok(frame.inert);
@@ -111,7 +111,8 @@ test('初回は画像と最初の描画を両方待ち、二つ目の読み込�
     let release;
     const {world, frame, find, loads, ready, paint} = browser({decode: src =>
       src.endsWith('reservation-button.png') ? new Promise(resolve => { release = resolve; }) : Promise.resolve()});
-    assert.deepEqual(loads, ['./attic/index.html?v=20270102-1']);
+    assert.equal(loads.length, 1);
+    assert.match(loads[0], /^\.\/attic\/index\.html\?v=[\w.-]+$/);
     assert.equal(frame.soulArt.src, './attic/soulArt.png');
     assert.ok(frame.inert);
     let stopped = 0;
@@ -229,7 +230,7 @@ test('初回の描画に失敗しても予約でき、遅れて届いた完了�
   assert.ok(frame.removed);
   assert.ok(find('#loader').classList.has('is-done'));
   assert.ok(!find('#hero').inert);
-  assert.ok(!find('#character').scrolled);
+  assert.ok(!find('#site-header').inert);
   assert.ok(!find('html').classList.contains('journey-on'));
 });
 
@@ -245,13 +246,17 @@ test('三つの索引は対応するシーンに移動し、逆スクロール�
     links.map((_, i) => i === index));
   for (const i of [2, 1, 0, 2]) {
     links[i].click();
+    const anchor = find(['#character', '#day', '#together'][i]);
+    const top = parseFloat(anchor.style['--chapter-top']) * find('#journey').offsetHeight / 100;
+    assert.ok(Math.abs(top - at(i)) < 1);
     assert.ok(Math.abs(world.scrollY - at(i)) < 1);
     check(i);
   }
   world.scrollTo({top: at(1)});
   check(1);
   frame.dispatchEvent(new Event('journey-error'));
-  assert.ok(find('#day').scrolled);
+  assert.equal(world.scrollY, 0);
+  assert.ok(!find('#hero').inert);
   check(-1);
 });
 
@@ -330,7 +335,7 @@ test('動きを減らす設定では章題を表示したまま時計を操作�
   assert.equal(show(3.2, 6100).visible, false);
 });
 
-test('WebGL 非対応・初期化エラー・タイムアウトでも既存の機能紹介と予約を利用できる', () => {
+test('WebGL 非対応・初期化エラー・タイムアウトでもトップの予約と FAQ を利用できる', () => {
   const unsupported = browser({webgl: false});
   unsupported.world.scrollTo({top: 1000});
   assert.deepEqual(unsupported.loads, []);
@@ -341,10 +346,21 @@ test('WebGL 非対応・初期化エラー・タイムアウトでも既存の�
     if (failure === 'error') frame.dispatchEvent(new Event('journey-error'));
     else for (const timer of [...timers]) timer();
     assert.ok(frame.removed);
-    assert.ok(find('#character').scrolled);
+    assert.equal(world.scrollY, 0);
     assert.ok(!find('#hero').inert);
     assert.ok(!find('html').classList.contains('journey-on'));
   }
+});
+
+test('FAQ を読んでいるときに演出が失敗しても先頭まで戻らない', () => {
+  const {world, find, frame, length} = browser();
+  const track = find('#journey');
+  Object.defineProperty(track, 'offsetHeight', {
+    get: () => find('html').classList.contains('journey-on') ? length : world.innerHeight
+  });
+  world.scrollTo({top: length - 76});
+  frame.dispatchEvent(new Event('journey-error'));
+  assert.equal(world.scrollY, world.innerHeight - 76);
 });
 
 test('物語の紹介はその場で切り替わり、試し読みや分岐を開かない', () => {
@@ -400,9 +416,9 @@ test('着せ替えは完成画像だけを読み込み、前のリクエスト�
   assert.equal(surface.dataset.rendered, '1234');
 });
 
-test('終幕をキーボードで抜けたときに到着する紹介セクションがある', () => {
+test('終幕からキーボードで直接 FAQ へ進める', () => {
   const target = source('attic/dusk.js').match(/parent\.document\.getElementById\('([^']+)'\)\.scrollIntoView/);
-  assert.equal(target?.[1], 'modules');
+  assert.equal(target?.[1], 'faq');
   assert.ok(home.includes('id="' + target[1] + '"'));
 });
 

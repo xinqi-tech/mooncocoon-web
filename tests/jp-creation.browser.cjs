@@ -29,15 +29,14 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
       /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname)) &&
       /^\?v=[a-zA-Z0-9._-]+$/.test(url.search);
     if (url.origin !== site || request.method() !== 'GET' ||
-        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|(?:region\.js|title-plates\.js|app-ui\.css)$|videos\/[\w/-]+\.(?:jpg|mp4)$|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
+        !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|(?:region\.js|title-plates\.js|app-ui\.css)$|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
         (url.search && !campaign && !versioned)) {
       errors.push('Unexpected request');
       return route.abort();
     }
     let path = url.pathname;
     if (!hasStage && /^\/jp\/attic\/ring(?:Serif|Sans)\.woff2$/.test(path)) return route.abort();
-    // Exercise the carousel DOM without buffering the full video collection.
-    // jp-site.test.mjs independently checks every source and matching poster on disk.
+    // Avoid buffering media from the embedded film during page checks.
     if (path.endsWith('.mp4')) return route.fulfill({status:204});
     if (path === '/jp' || path === '/jp/who-i-love') path += '/';
     if (path.endsWith('/')) path += 'index.html';
@@ -320,44 +319,41 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
-  test(engine.name() + ' Japanese chapter navigation and original feature clips without a separate PV', async t => {
+  test(engine.name() + ' Japanese homepage goes directly from the story to FAQ with and without WebGL', async t => {
     const browser = await engine.launch();
     try {
-      const page = await fixture(t, browser, 1240);
-      await page.goto(origin + '/jp/');
-      await waitForOpening(page);
-      assert.equal(await page.locator('#pvVideo, a[href="#pv"]').count(), 0);
-      assert.deepEqual(await page.locator('.nav-links a').allTextContents(),
-        ['性格と見た目', '彼の一日', '次元を越えて', 'FAQ']);
-      const groups = page.locator('#modules .module');
-      assert.equal(await groups.count(), 3);
-      const sources = new Set();
-      for (const group of await groups.all()) {
-        await group.scrollIntoViewIfNeeded();
-        const buttons = group.locator('button.sub-tab');
-        assert.equal(await buttons.count(), 4);
-        const center = group.locator('.video-card.center video');
-        await center.waitFor({state:'visible'});
-        for (const button of await buttons.all()) {
-          await button.click();
-          assert.equal((await group.locator('.tab-detail-title').textContent()).trim(), (await button.textContent()).trim());
-          assert.match(await group.locator('.tab-detail-desc').innerText(), /[ぁ-んァ-ヶ]/);
-          const selected = await center.getAttribute('src');
-          assert.match(selected, /\/videos\/.+\.mp4$/);
-          assert.equal(await center.getAttribute('poster'), selected.replace(/\.mp4$/, '.jpg'));
-          assert.ok((await group.locator('.video-caption').textContent()).trim());
-          for (const src of await group.locator('.video-card video').evaluateAll(videos => videos.map(v => v.src))) {
-            sources.add(src);
-          }
+      for (const withFilm of hasStage ? [true, false] : [false]) {
+        const page = await fixture(t, browser, 1240);
+        if (!withFilm) await page.addInitScript(() =>
+          Object.defineProperty(window, 'WebGL2RenderingContext', {value:undefined}));
+        await page.goto(origin + '/jp/');
+        await waitForOpening(page);
+        assert.equal(await page.locator('#pvVideo, a[href="#pv"], #modules, #diagnosis, .video-card, .clip-language, .sample').count(), 0);
+        assert.equal(await page.locator('main > #journey + #faq').count(), 1);
+        assert.equal(await page.locator('[data-quiz]').count(), 1);
+        assert.deepEqual(await page.locator('.nav-links a:visible').allTextContents(),
+          withFilm ? ['性格と見た目', '彼の一日', '次元を越えて', 'FAQ'] : ['FAQ']);
+        if (withFilm) {
+          assert.ok(await page.evaluate(() => {
+            const sections = ['character', 'day', 'together'].map(id => document.getElementById(id).getBoundingClientRect().top);
+            const end = document.getElementById('faq').getBoundingClientRect().top;
+            return sections[0] > 0 && sections[0] < sections[1] && sections[1] < sections[2] && sections[2] < end;
+          }));
+        } else {
+          assert.ok(await page.locator('.scroll-hint').isHidden());
+          assert.equal(await page.locator('#journey-frame[src]').count(), 0);
+          assert.ok(await page.evaluate(() => document.getElementById('faq').offsetTop <= innerHeight + 1));
         }
+        await page.click('.nav-links a[href="#faq"]');
+        await page.waitForSelector('.nav-links a[href="#faq"][aria-current="location"]');
+        await page.locator('#faq summary').first().click();
+        assert.ok(await page.locator('#faq details').first().evaluate(el => el.open));
+        await page.click('.wordmark');
+        await page.waitForFunction(() => scrollY === 0 && !document.getElementById('hero').inert);
+        await page.click('#hero .register-link');
+        await page.waitForSelector('#preregister[open] .email-field');
+        await page.close();
       }
-      assert.equal(sources.size, 27);
-      const first = groups.first();
-      await first.locator('button.sub-tab').first().click();
-      const side = first.locator('.video-card.side video').first();
-      const next = await side.getAttribute('src');
-      await first.locator('.video-card.side').first().click();
-      assert.equal(await first.locator('.video-card.center video').getAttribute('src'), next);
     } finally { await browser.close(); }
   });
 
@@ -657,6 +653,8 @@ for (const engine of [chromium, webkit]) {
           assert.ok(await page.locator('#site-header .nav-links').isHidden());
           assert.ok(await page.locator('#site-header').evaluate(el => el.clientHeight <= 64));
           assert.ok(await page.locator('#site-header [data-region-button]').isVisible());
+        } else if (!hasStage) {
+          assert.deepEqual(await page.locator('.nav-links a:visible').allTextContents(), ['FAQ']);
         } else {
           assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
             const [first, ...rest] = links.map(link => link.getBoundingClientRect());
@@ -669,20 +667,13 @@ for (const engine of [chromium, webkit]) {
           assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
         }
       }
-      await page.click('label[for=shy]');
-      assert.match(await page.innerText('blockquote:visible'), /会いたかった/);
-      // The hero is sticky and inert during the film. Return via the real
-      // brand link before exercising the hero's quiz entry point.
-      await page.click('#site-header .wordmark');
-      await page.waitForFunction(() => scrollY === 0 && !document.getElementById('hero').inert);
+      assert.equal(await page.locator('#diagnosis, .sample').count(), 0);
       const home = page.url();
-      for (const selector of ['.quiz-link','#diagnosis .action']) {
-        await page.click(selector);
-        await page.waitForURL(new URL('#quiz', home).href);
-        await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();
-        await page.keyboard.press('Escape');
-        await page.waitForURL(home);
-      }
+      await page.click('.quiz-link');
+      await page.waitForURL(new URL('#quiz', home).href);
+      await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();
+      await page.keyboard.press('Escape');
+      await page.waitForURL(home);
       assert.equal(page.context().pages().length, 1);
       await page.goto(quiz);
       await page.waitForSelector('#choices button');

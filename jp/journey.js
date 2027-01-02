@@ -118,7 +118,7 @@
   ];
   // A previously cached header may still carry only the old module link.
   if (chapters.some(({section, link}) => !section || !link)) return finishOpening?.();
-  const destinations = [...chapters, destination('faq')];
+  const faq = destination('faq');
   const score = window.createJourneyScore?.(bgm);
   const chapterAt = position => chapters[position < 2.46 ? 0 : position < travel + 3.54 ? 1 : 2];
   let api, stopDeadline, active = false, failed = false, suspended = false;
@@ -132,7 +132,7 @@
     image.src = './attic/soulArt.png';
     frame.hidden = false;
     stopDeadline = visibleTimeout(fallback, 15000);
-    frame.src = './attic/index.html?v=20270102-1';
+    frame.src = './attic/index.html?v=20270102-3';
   }
 
   function syncOverlay() {
@@ -146,20 +146,19 @@
   function syncPlayback() {
     suspended = document.hidden || dialogs.some(panel => panel.open);
     api?.suspend?.(suspended);
-    if (suspended) {
-      bgm.pause();
-      for (const clip of document.querySelectorAll('.video-card video')) clip.muted = true;
-    }
+    if (suspended) bgm.pause();
   }
   const modalChanges = new MutationObserver(syncPlayback);
   for (const panel of dialogs) modalChanges.observe(panel, {attributes:true, attributeFilter:['open']});
   document.addEventListener('visibilitychange', syncPlayback);
 
   function highlight(height) {
-    const link = active ? chapterAt(lastPosition).link : destinations.find(({section}) => {
-      const rect = section.getBoundingClientRect();
-      return rect.top <= height * .4 && rect.bottom > height * .4;
-    })?.link;
+    let link;
+    if (active) link = chapterAt(lastPosition).link;
+    else {
+      const rect = faq.section.getBoundingClientRect();
+      if (rect.top <= height * .4 && rect.bottom > height * .4) link = faq.link;
+    }
     if (link === currentLink) return;
     currentLink?.removeAttribute('aria-current');
     link?.setAttribute('aria-current', 'location');
@@ -203,9 +202,7 @@
     active = value;
     hero.inert = active;
     document.body.classList.toggle('in-journey', active);
-    if (active) {
-      for (const clip of document.querySelectorAll('.video-card video')) clip.muted = true;
-    } else api?.stop();
+    if (!active) api?.stop();
     syncOverlay();
     syncSound();
   }
@@ -215,14 +212,14 @@
     failed = true;
     stopDeadline?.();
     const past = scrollY - journey.offsetHeight;
-    const entered = lastPosition > .49 && past < 0;
+    const inFAQ = past >= -innerHeight / 2;
     engage(false);
     if (!api) finishOpening?.();
     api = null;
     root.classList.remove('journey-on');
     frame.remove();
-    if (past >= 0) scrollTo({top: journey.offsetHeight + past, behavior: 'instant'});
-    else if (entered) chapterAt(lastPosition).section.scrollIntoView({behavior: 'instant'});
+    // Preserve a reader's position below the film, otherwise show the bookable hero.
+    scrollTo({top: inFAQ ? journey.offsetHeight + past : 0, behavior: 'instant'});
     highlight(innerHeight);
   }
 
@@ -280,6 +277,11 @@
     return finishOpening?.();
   }
   journey.style.setProperty('--journey-length', length);
+  // Native fragment links follow the same timeline as the chapter controls,
+  // including when a visitor opens a chapter directly in a new tab.
+  for (const {section, position} of chapters) {
+    section.style.setProperty('--chapter-top', position * step / length * 100 + '%');
+  }
   root.classList.add('journey-on');
 
   function enter(event, chapter) {

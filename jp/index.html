@@ -31,15 +31,14 @@
   <link rel="preload" href="../images/banner_bg.webp" as="image" fetchpriority="high">
   <link rel="preload" href="../images/app-ui/reservation-button.png" as="image" fetchpriority="high">
   <link rel="stylesheet" href="../app-ui.css">
-  <link rel="stylesheet" href="../jp/creator.css?v=20270102-1">
-  <script defer src="../title-plates.js"></script>
+  <link rel="stylesheet" href="../jp/creator.css?v=20270102-3">
   <script defer src="../region.js"></script>
   <link rel="stylesheet" href="../jp/registration.css?v=20270101-2">
   <script defer src="../jp/registration.js?v=20270101-2"></script>
   <script defer src="../jp/site.js"></script>
-  <link rel="stylesheet" href="../jp/journey.css?v=20270102-2">
+  <link rel="stylesheet" href="../jp/journey.css?v=20270102-3">
   <script defer src="../jp/score.js?v=20270101-5"></script>
-  <script defer src="../jp/journey.js?v=20270102-1"></script>
+  <script defer src="../jp/journey.js?v=20270102-3"></script>
 </head>
 <body class="creation home">
   <div class="journey-loader" hidden id="loader">
@@ -125,74 +124,10 @@
         </section>
         <iframe id="journey-frame" title="彼と過ごす一日と、ふたりの物語" inert hidden></iframe>
       </div>
+      <span class="chapter-anchor" id="character" aria-hidden="true"></span>
+      <span class="chapter-anchor" id="day" aria-hidden="true"></span>
+      <span class="chapter-anchor" id="together" aria-hidden="true"></span>
     </div>
-    <section class="modules" id="modules" aria-label="機能紹介">
-      <p class="clip-language">機能紹介の動画は中国語版です。</p>
-      <section id="character" class="module" data-module="0" aria-labelledby="feature-0">
-        <div class="module-content">
-          <h2 id="feature-0" class="module-title"><span><span class="initial">性格</span>も見た目も、あなた好みに</span></h2>
-          <div class="module-row">
-            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
-            <div class="tab-detail" aria-live="polite">
-              <h3 class="tab-detail-title">パートナー設定</h3>
-              <p class="tab-detail-desc">どんな人と出会いたいか、自由に描いて<br>性格や生い立ちも、あなたの言葉で<br>一から書いても、AIと一緒に考えても</p>
-            </div>
-          </div>
-          <div class="tab-video-wrap"></div>
-        </div>
-      </section>
-      <section id="day" class="module" data-module="1" aria-labelledby="feature-1">
-        <div class="module-content">
-          <h2 id="feature-1" class="module-title"><span><span class="initial">彼</span>には、彼の暮らしがある</span></h2>
-          <div class="module-row">
-            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
-            <div class="tab-detail" aria-live="polite">
-              <h3 class="tab-detail-title">彼の暮らし</h3>
-              <p class="tab-detail-desc">彼の予定をのぞいたり、旅立ちを見送ったり<br>帰ってきたら、旅の話やおみやげを楽しみに<br>旅の思い出は、一冊の旅日記に</p>
-            </div>
-          </div>
-          <div class="tab-video-wrap"></div>
-        </div>
-      </section>
-      <section id="together" class="module" data-module="2" aria-labelledby="feature-2">
-        <div class="module-content">
-          <h2 id="feature-2" class="module-title"><span><span class="initial">次元</span>を越えて、ふたりで</span></h2>
-          <div class="module-row">
-            <div class="sub-tabs" role="group" aria-label="機能を選ぶ"></div>
-            <div class="tab-detail" aria-live="polite">
-              <h3 class="tab-detail-title">ドリームシアター</h3>
-              <p class="tab-detail-desc">好きな物語を選んで、彼と一緒にその世界へ<br>あなたの言葉や選択で、物語が動きます<br>いつもとは違う彼に出会えるかも</p>
-            </div>
-          </div>
-          <div class="tab-video-wrap"></div>
-        </div>
-      </section>
-    </section>
-    <section class="story" id="diagnosis">
-      <div class="diagnosis-info">
-        <h2>あなたの心をひくのは、どんな人？</h2>
-        <p>5つの質問で、あなただけのAIパートナーを一枚のカードに。</p>
-        <a class="action" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
-      </div>
-      <div class="sample">
-        <fieldset>
-          <legend>パートナーカードの作成例</legend>
-          <p>帰ってきたあなたに、ひと言。</p>
-          <input type="radio" id="soft" name="tone" checked>
-          <label for="soft">やさしく</label>
-          <input type="radio" id="shy" name="tone">
-          <label for="shy">照れながら</label>
-          <input type="radio" id="bright" name="tone">
-          <label for="bright">元気に</label>
-          <div class="example-lines">
-            <blockquote>「おかえり。<br>今日もお疲れさま。<br>ゆっくりしようね」</blockquote>
-            <blockquote>「……おかえり。<br>ちょっとだけ、<br>会いたかった」</blockquote>
-            <blockquote>「おかえり！<br>待ってたよ。<br>今日はどうだった？」</blockquote>
-          </div>
-          <small>性格も話し方も、あなたの言葉で自由に。</small>
-        </fieldset>
-      </div>
-    </section>
     <section class="story" id="faq">
       <h2>よくある質問</h2>
       <details><summary>選べるのは、この4人だけですか？</summary>
@@ -259,96 +194,6 @@
     <a href="#hero">ページ上部へ ↑</a>
   </footer>
   <script>
-  // Same clip order as the original site. Only the selected feature loads video.
-  const moduleData = [
-    {
-      "subs": ["パートナー設定", "見た目", "声と話し方", "部屋づくり"],
-      "descs": [
-        "どんな人と出会いたいか、自由に描いて\n性格や生い立ちも、あなたの言葉で\n一から書いても、AIと一緒に考えても",
-        "髪型もメイクも、服の組み合わせも自由に\n目元や輪郭、体つきまで細かく調整\n服に絵を描いて、自分だけの一着に",
-        "声を聴き比べて、好きな声を選べます\nうれしいときも、ちょっと照れたときも、声に気持ちがにじみます\n話すほどに、耳になじむ彼の声",
-        "好きな景色や雰囲気を選んで\n部屋のレイアウトも自分好みに\n会うたびにほっとする、ふたりの居場所に"
-      ],
-      "videos": [
-        [
-          "../videos/01_persona_setup/user_initial_setup.mp4",
-          "../videos/01_persona_setup/boyfriend_style_selection.mp4",
-          "../videos/01_persona_setup/persona_manual_ai_voice.mp4",
-          "../videos/01_persona_setup/persona_extension_slots.mp4"
-        ],
-        [
-          "../videos/02_appearance_customization/appearance_hair_color.mp4",
-          "../videos/02_appearance_customization/appearance_facial_detail.mp4",
-          "../videos/02_appearance_customization/appearance_body_adjust.mp4",
-          "../videos/02_appearance_customization/clothing_doodle.mp4"
-        ],
-        ["../videos/07_voice_customization/voice_emotion_tts.mp4"],
-        ["../videos/10_custom_environment/custom_environment.mp4"]
-      ],
-      "captions": [
-        ["初期設定", "タイプを選ぶ", "プロフィールを編集", "設定を追加する"],
-        ["髪色を変える", "顔立ちを調整", "体型を調整", "服に絵を描く"],
-        ["気持ちが伝わる声"],
-        ["部屋づくり"]
-      ]
-    },
-    {
-      "subs": ["ふたりの記憶", "彼の暮らし", "心の動き", "そばにいる時間"],
-      "descs": [
-        "何気ない会話から、あなたのことを少しずつ覚えていきます\nふたりの記憶は、読み返したり書き直したりできます\n前に話した人や出来事が、また話題にのぼることも",
-        "彼の予定をのぞいたり、旅立ちを見送ったり\n帰ってきたら、旅の話やおみやげを楽しみに\n旅の思い出は、一冊の旅日記に",
-        "同じ「おはよう」でも、その日の気分が伝わります\nふたりの会話や日々の出来事で、彼の気持ちも変わります\nさっきとは少し違う返事に、気づくかもしれません",
-        "眠る前のひとときも、何かに集中したいときも\n今の気分に合う過ごし方を選べます\n無理に話さなくても、ただ一緒に"
-      ],
-      "videos": [
-        ["../videos/08_exclusive_memory/memory_function_20261022.mp4"],
-        [
-          "../videos/04_boyfriend_daily/boyfriend_diary.mp4",
-          "../videos/04_boyfriend_daily/boyfriend_schedule.mp4",
-          "../videos/04_boyfriend_daily/boyfriend_schedule_2.mp4",
-          "../videos/04_boyfriend_daily/schedule_planning.mp4",
-          "../videos/04_boyfriend_daily/travel_journal.mp4"
-        ],
-        ["../videos/09_emotion_feedback/emotion_feedback.mp4"],
-        ["../videos/11_companion_mode/companion_mode.mp4"]
-      ],
-      "captions": [
-        ["記憶を編集"],
-        ["日記", "スケジュール", "ほかの予定を見る", "予定を立てる", "旅と旅日記"],
-        ["気持ちが表れる返事"],
-        ["そばにいる時間"]
-      ]
-    },
-    {
-      "subs": ["スキル", "ドリームシアター", "ふれあい", "一緒に聴く"],
-      "descs": [
-        "遊び相手にも、暮らしのちょっとした助っ人にも\n気に入ったスキルを選んで、会話で使えます\nふたりの楽しみ方を、ひとつずつ増やして",
-        "好きな物語を選んで、彼と一緒にその世界へ\nあなたの言葉や選択で、物語が動きます\nいつもとは違う彼に出会えるかも",
-        "メッセージや声、写真で今を共有\n目の前のものを撮って、彼にプレゼント\n画面にそっとふれて、彼の反応を楽しんで",
-        "今、聴きたい一曲を選んで\n流れる音楽に耳を傾けながら、おしゃべり\n好きなフレーズも、ふたりの話題に"
-      ],
-      "videos": [
-        ["../videos/06_skill_system/skill_market_install.mp4", "../videos/06_skill_system/skill_chat_emoji.mp4"],
-        ["../videos/05_dream_theater/story_list_20261022.mp4", "../videos/05_dream_theater/theater_resume.mp4"],
-        [
-          "../videos/03_intimate_interaction/chat_text_image.mp4",
-          "../videos/03_intimate_interaction/body_touch_feedback.mp4",
-          "../videos/03_intimate_interaction/cross_dimension_interaction.mp4",
-          "../videos/03_intimate_interaction/photo_gift_collection.mp4"
-        ],
-        ["../videos/12_listen_together/listen_together.mp4"]
-      ],
-      "captions": [
-        ["スキルストア", "会話で遊ぶ"],
-        ["物語を選ぶ", "物語の続きを楽しむ"],
-        ["今をシェア", "タッチでふれあう", "写真で贈り物", "写真で贈り物・ギフト図鑑"],
-        ["一緒に聴く"]
-      ]
-    }
-  ];
-
-  const bgm = document.querySelector('[data-bgm-audio]');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const header = document.getElementById('site-header');
 
   function updateHeader() {
@@ -361,166 +206,6 @@
   if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
     document.getElementById('benefits-status').replaceWith(document.getElementById('benefits-preview').content);
   }
-
-  // Keep one audible source across the feature clips and background music.
-  function takeSound(source) {
-    if (source !== bgm) bgm.pause();
-    for (const clip of document.querySelectorAll('.video-card video')) {
-      if (clip !== source) clip.muted = true;
-    }
-  }
-  bgm.addEventListener('play', () => takeSound(bgm));
-  bgm.addEventListener('pause', () => {
-    const toggle = document.querySelector('[data-bgm-toggle]');
-    toggle.classList.remove('playing');
-    toggle.setAttribute('aria-pressed', 'false');
-    toggle.setAttribute('aria-label', 'BGMを再生');
-  });
-  function initFeature(section, data) {
-    const tabs = section.querySelector('.sub-tabs');
-    const title = section.querySelector('.tab-detail-title');
-    const description = section.querySelector('.tab-detail-desc');
-    const panel = section.querySelector('.tab-video-wrap');
-    panel.innerHTML = `
-      <div class="video-carousel"></div>
-      <div class="video-caption-wrap">
-        <button type="button" class="prev" aria-label="前の動画">‹</button>
-        <span class="video-caption" aria-live="polite"></span>
-        <button type="button" class="next" aria-label="次の動画">›</button>
-      </div>`;
-    const carousel = panel.querySelector('.video-carousel');
-    const caption = panel.querySelector('.video-caption');
-    const prev = panel.querySelector('.prev');
-    const next = panel.querySelector('.next');
-    // Open on the examples seen in the film, keeping the original clip order.
-    let feature = [0, 1, 1][section.dataset.module], current = 0, visible = false;
-    let clips = [];
-
-    function updateControl(video) {
-      const index = clips.indexOf(video);
-      const center = index === current;
-      const name = data.captions[feature][index];
-      const action = video.paused ? '再生' : video.muted ? '音声をオンにする' : '一時停止';
-      const button = video.parentElement;
-      button.setAttribute('aria-label', name + '（' + (center ? action : '選択') + '）');
-      button.querySelector('.clip-control').textContent = video.paused ? '▶' : video.muted ? '音を出す' : 'Ⅱ';
-    }
-
-    function pauseClip(clip) {
-      clip.pause();
-      clip.muted = true;
-    }
-    function play(clip, audible) {
-      if (audible) takeSound(clip);
-      clip.muted = !audible;
-      clip.play().catch(() => {
-        // Autoplay may be disabled. A tap on the centre card retries playback.
-        if (clip.isConnected) updateControl(clip);
-      });
-    }
-
-    function focusClip(index, audible = false) {
-      const count = clips.length;
-      current = (index + count) % count;
-      clips.forEach((clip, i) => {
-        const offset = (i - current + count) % count;
-        const button = clip.parentElement;
-        button.hidden = offset > 1 && offset < count - 1;
-        button.className = 'video-card ' + (offset === 0 ? 'center' : offset === 1 ? 'side side-right' : 'side side-left');
-        if (offset !== 0) pauseClip(clip);
-        updateControl(clip);
-      });
-      caption.textContent = data.captions[feature][current];
-      if (audible || (visible && !reduced.matches)) play(clips[current], audible);
-    }
-
-    function renderClips(userAction) {
-      clips.forEach(pauseClip);
-      carousel.replaceChildren();
-      clips = data.videos[feature].map((src, index) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        const video = document.createElement('video');
-        video.loop = video.playsInline = video.muted = true;
-        video.preload = 'none';
-        video.poster = src.replace(/\.mp4$/, '.jpg');
-        video.src = src;
-        const control = document.createElement('span');
-        control.className = 'clip-control';
-        control.setAttribute('aria-hidden', 'true');
-        card.append(video, control);
-        carousel.append(card);
-        for (const event of ['play', 'pause', 'volumechange']) {
-          video.addEventListener(event, () => { if (video.isConnected) updateControl(video); });
-        }
-        card.onclick = () => {
-          if (index !== current) focusClip(index, true);
-          else if (video.paused || video.muted) play(video, true);
-          else pauseClip(video);
-        };
-        return video;
-      });
-      prev.hidden = next.hidden = clips.length < 2;
-      focusClip(0, userAction);
-    }
-
-    function selectFeature(index) {
-      feature = index;
-      Array.from(tabs.children).forEach((button, i) => {
-        button.classList.toggle('active', i === index);
-        button.setAttribute('aria-pressed', String(i === index));
-      });
-      title.textContent = data.subs[index];
-      description.replaceChildren();
-      data.descs[index].split('\n').forEach((line, i) => {
-        if (i) description.append(document.createElement('br'));
-        description.append(line);
-      });
-      renderClips(true);
-    }
-    data.subs.forEach((label, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = index === feature ? 'sub-tab active' : 'sub-tab';
-      button.textContent = label;
-      button.setAttribute('aria-pressed', String(index === feature));
-      button.onclick = () => selectFeature(index);
-      tabs.append(button);
-    });
-    prev.onclick = () => focusClip(current - 1, true);
-    next.onclick = () => focusClip(current + 1, true);
-    let start;
-    carousel.addEventListener('touchstart', event => {
-      start = event.touches.length === 1 ? event.touches[0] : null;
-    }, {passive:true});
-    carousel.addEventListener('touchcancel', () => { start = null; });
-    carousel.addEventListener('touchend', event => {
-      if (!start || clips.length < 2) return;
-      const dx = event.changedTouches[0].clientX - start.clientX;
-      const dy = event.changedTouches[0].clientY - start.clientY;
-      if (Math.abs(dx) > Math.max(38, Math.abs(dy))) {
-        if (event.cancelable) event.preventDefault();
-        focusClip(current + (dx < 0 ? 1 : -1), true);
-      }
-      start = null;
-    }, {passive:false});
-
-    function syncVisibility(isVisible) {
-      visible = isVisible;
-      if (!visible) clips.forEach(pauseClip);
-      else if (!clips.length) renderClips(false);
-      else if (!reduced.matches && clips[current].paused) play(clips[current], false);
-    }
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(entries => {
-        syncVisibility(entries[entries.length - 1].isIntersecting);
-      }, {threshold:0.1});
-      observer.observe(panel);
-    } else {
-      renderClips(false);
-    }
-  }
-  document.querySelectorAll('.module').forEach((section, i) => initFeature(section, moduleData[i]));
   </script>
 </body>
 </html>
