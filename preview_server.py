@@ -307,7 +307,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         # Only campaign pages and their assets are needed for the Japanese test preview.
         campaign = '/'.join(parts) in {
             'jp', 'jp/index.html', 'jp/styles.css', 'jp/creator.css', 'jp/site.js',
-            'jp/journey.css', 'jp/journey.js',
+            'jp/journey.css', 'jp/journey.js', 'jp/score.js',
             'jp/app-unsubscribe', 'jp/app-unsubscribe/index.html',
             'jp/registration.js', 'jp/registration.css', 'jp/assets/brand-logo.png', 'jp/who-i-love'
         } or (len(parts) == 3 and parts[:2] == ['jp', 'who-i-love'] and
@@ -315,7 +315,8 @@ class PreviewHandler(SimpleHTTPRequestHandler):
               len(parts) == 3 and parts[:2] == ['jp', 'attic'] and
               re.fullmatch(r'[a-zA-Z0-9_-]+\.(?:html|js|css|woff2|webp|jpg|png|mp3|mp4)', parts[2])) or (
               len(parts) == 4 and parts[:2] == ['jp', 'attic'] and
-              parts[2] in {'frames', 'day-frames'} and re.fullmatch(r'(?:hd-)?[0-3]{3}[0-8]\.webp', parts[3]))
+              ((parts[2] == 'frames' and re.fullmatch(r'(?:hd-)?[0-3]{3}[0-8]\.webp', parts[3])) or
+               (parts[2] == 'day-frames' and re.fullmatch(r'(?:hd-|rh-)?[0-3]{3}[0-8]\.webp', parts[3]))))
         if any(part.startswith('.') for part in parts) or (parts[0] and parts[0] not in PUBLIC_ROOTS and not campaign):
             self.send_error(404); return
         jp_test = getattr(self.server, 'jp_test', False)

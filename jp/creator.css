@@ -161,26 +161,8 @@ body.home::after { background: linear-gradient(120deg,rgba(3,13,32,.78),rgba(6,2
 .scroll-hint img { width: 21px; transform: rotate(180deg); }
 @keyframes float-arrow { 50% { transform: translateY(5px); } }
 
-/* Original PV frame and three-slice headings (app-ui.css + title-plates.js). */
-#pv {
-  text-align: center; padding: clamp(44px,7vw,94px) var(--page-x);
-  background: linear-gradient(var(--night-960),transparent); isolation: isolate;
-}
-.home .pv-title { font-size: clamp(31px,4vw,54px); line-height: 1.1; }
-#pv p { font-size: 13px; color: var(--text-secondary); margin: 22px auto 0; }
-.hero-video {
-  width: min(100%,820px); position: relative; margin: 32px auto 0; aspect-ratio: 16/9;
-  border-radius: 28px; padding: 2px; background: linear-gradient(135deg,#fff,#d8efff88 50%,#d8efff11);
-  box-shadow: 0 0 18px #ffffff40,-4px -4px 24px #ffffff25;
-}
-.hero-video video { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; background: var(--night-960); }
-.frame-corner {
-  position: absolute; right: -9px; bottom: -9px; pointer-events: none; width: 45%; height: 36%;
-  border: solid #d4e7ff55; border-width: 0 1px 1px 0; border-bottom-right-radius: 30px;
-}
-.frame-corner img { position: absolute; bottom: 3px; right: 1px; width: 16px; }
-
 /* Tabs, feature text and portrait videos follow the Chinese layout. */
+.clip-language { text-align: center; color: var(--text-secondary); font-size: 13px; margin: 0; padding: 22px 0; }
 .modules { max-width: 1440px; margin-inline: auto; padding: 0 var(--page-x); }
 .module {
   min-height: min(100svh,980px); padding: 76px 0; display: grid; align-items: center;
@@ -424,8 +406,6 @@ html:has(.campaign-dialog[open]) { overflow: hidden; }
   .sky::before { transform: translateY(clamp(96px,14svh,140px)); height: clamp(420px,79svh,780px); }
   .register-link { width: min(65vw,265px); min-height: 46px; }
   .quiz-link { font-size: 14px; }
-  .hero-video { border-radius: 16px; margin-top: 14px; }
-  #pv p { font-size: 12px; }
   .sample fieldset { padding: 18px 4px; }
   .sample p { font-size: 16px; margin-bottom: 12px; }
   .example-lines { margin: 14px 0; }

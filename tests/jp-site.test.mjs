@@ -135,7 +135,7 @@ test("商品ページはスクロール時にホームと同じ上部マスク�
   assert.equal(classes.has("scrolled"), true);
 });
 
-test("日本首页保留原版 PV、三个功能分组、十二项日语说明与全部视频和封面", async () => {
+test("日本首页移除独立 PV，保留三个功能分组、十二项日语说明与全部功能视频和封面", async () => {
   const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
   const jpRoot = new URL("../jp/", import.meta.url);
@@ -172,14 +172,16 @@ test("日本首页保留原版 PV、三个功能分组、十二项日语说明�
   }
   assert.equal(clips.size, 27);
 
-  const pv = html => html.match(/id="pvVideo"[^>]*>\s*(<video\b[^>]+>)/)?.[1] || "";
-  assert.match(pv(home), /\bcontrols\b/);
-  assert.match(pv(home), /\bplaysinline\b/);
-  for (const attr of ["src", "data-desktop-src", "poster"]) {
-    const path = html => pv(html).match(new RegExp('\\s' + attr + '="([^"?]+)'))?.[1];
-    const file = path(home);
-    assert.equal(file, "../" + path(domestic), attr);
-    assert.ok((await stat(new URL(file, jpRoot))).size > 0, file);
+  assert.doesNotMatch(home, /href="#pv"|id="pv(?:Video)?"|videos\/pv[._]|紹介映像へ進む/);
+  assert.match(home, /class="scroll-hint" href="#character"/);
+  const index = home.match(/<div class="nav-links">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual([...index.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]),
+    ['#character', '#day', '#together', '#faq']);
+  assert.doesNotMatch(index, /恋愛診断|事前登録/);
+  assert.match(home, /class="quiz-link" href="[^"]+" data-quiz/);
+  for (const [id, title] of [['character', '性格と見た目'], ['day', '彼の一日'], ['together', '次元を越えて']]) {
+    assert.ok(home.includes('<a href="#' + id + '">' + title + '</a>'));
+    assert.ok(home.includes('<section id="' + id + '" class="module"'));
   }
 });
 

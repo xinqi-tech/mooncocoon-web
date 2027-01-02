@@ -2,7 +2,7 @@ import {drawStories} from './storyPassage.js?v=20270101-3'
 // A single scroll clock controls the cut, the push through the stone and
 // the pullback. A click plays that same path, so a wheel can take over.
 import * as T from './three.js'
-import {optics, pigments,vertex,light} from './soulOptics.js'
+import {optics, pigments,vertex,light} from './soulOptics.js?v=20270101-5'
 import {createPortrait} from './portrait.js?v=20270101-3'
 const root=$('atelier'),surface=$('stoneLight'),canvas=$('figure'),picker=$('picker'),panel=$('couture'),main=$('stage')
 const clamp=x=>Math.min(1,Math.max(0,x)),S=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},mix=(a,b,k)=>a+(b-a)*k

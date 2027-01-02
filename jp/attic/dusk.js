@@ -28,7 +28,7 @@ const album=[
  {title:'潮風の便り',artist:'LunaKoru',ver:'ピアノ',dur:'0:32',vinyl:['#8cb5ef','#abddff'],why:'あの日、もう一度聴きたいって言ってた波の音。このピアノの中に見つけたよ。'},
  {title:'夕暮れの帰り道',artist:'LunaKoru',ver:'ギター',dur:'0:32',vinyl:['#ff9584','#f9dabc'],why:'この前は歩くのが速すぎたね。今日はこの曲で、もうひと駅だけ歩こう。'}
 ]
-let ready=false,visible=false,chapter=-1,script,studio,loading,tracks,manual=false,screening=false,heldMusic=false,full=false,previousT=0,lastGlow=-1,track=0
+let ready=false,visible=false,chapter=-1,script,studio,loading,tracks,manual=false,screening=false,full=false,previousT=0,lastGlow=-1,track=0
 let suspended=false,wipe
 let opened=false,pending=false,voice,lyricIndex=-1,particles,sky
 let watch,play,sound,seek,trackBar,trigger,mount,micAction,voiceBar
@@ -141,7 +141,7 @@ function init(){
    if(e.code==='Space'&&chapter<3&&!e.target.closest('a,button')){e.preventDefault();if(!e.repeat)(chapter===0?toggleFilm():trigger.click());return}
    if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){
     e.preventDefault();const d=e.key==='ArrowDown'||e.key==='PageDown'?1:-1
-    if(chapter===3&&d>0){parent.document.getElementById('pv').scrollIntoView({behavior:'instant'});return}
+    if(chapter===3&&d>0){parent.document.getElementById('modules').scrollIntoView({behavior:'instant'});return}
     if(chapter===0&&d<0)seekHost({top:distanceAt(7.8)*unit,behavior:quiet?'instant':'smooth'})
     else call(Math.min(11,8+chapter+d))
    }
@@ -309,15 +309,10 @@ function stop(){
  if(full)get('.dx-zoom').click()
 }
 function draw(p,now){
-
-
  if(p<7.824){
   if(ready)stop()
-  if(!suspended&&heldMusic){heldMusic=false;if(enabled&&!document.hidden)music.play().catch(()=>{})}
   return
  }
- if(p<10.66&&!music.paused){music.pause();heldMusic=true}
- if(!suspended&&p>=10.66&&heldMusic){heldMusic=false;if(enabled&&!document.hidden)music.play().catch(()=>{})}
  if(!ready)init()
  const blend=S(7.825,7.984,p)
  visible=true;root.hidden=false;root.inert=p<7.915
