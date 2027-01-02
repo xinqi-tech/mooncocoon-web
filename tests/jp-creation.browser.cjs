@@ -3,12 +3,14 @@
  */
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
+const {existsSync} = require('node:fs');
 const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {chromium, webkit} = require('playwright');
 const origin = 'https://www.lunakoru.com';
 const quiz = origin + '/jp/who-i-love/';
 const local = 'http://127.0.0.1:8770';
+const hasStage = existsSync(join(__dirname, '../jp/attic/soulArt.png'));
 
 async function fixture(t, browser, width, touch = false, site = origin, mailMode = site === local ? '' : 'release') {
   const context = await browser.newContext({locale:'ja-JP', viewport:{width, height:844}, hasTouch:touch, isMobile:touch, reducedMotion:touch?'no-preference':'reduce'});
@@ -23,7 +25,8 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
     if (url.protocol === 'blob:') return route.continue();
     const campaign = /^\/jp\/?$/.test(url.pathname) &&
       /^\?utm_source=(?:sample|line|X)(?:&jp_mail=test)?$/.test(url.search);
-    const versioned = /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname) &&
+    const versioned = (/^\/jp\/attic\/(?:index|day)\.html$/.test(url.pathname) ||
+      /\.(?:css|js|jpg|png|webp|svg|mp[34]|woff2?|ttf)$/.test(url.pathname)) &&
       /^\?v=[a-zA-Z0-9._-]+$/.test(url.search);
     if (url.origin !== site || request.method() !== 'GET' ||
         !/^\/(jp(\/|$)|who-i-love\/(?:style\.css$|critical\/|assets\/[0-9a-f]{16}\.webp$)|(?:region\.js|title-plates\.js|app-ui\.css)$|videos\/[\w/-]+\.(?:jpg|mp4)$|images\/|vendor\/|audio\/|fonts\/)/.test(url.pathname) ||
@@ -32,6 +35,7 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
       return route.abort();
     }
     let path = url.pathname;
+    if (!hasStage && /^\/jp\/attic\/ring(?:Serif|Sans)\.woff2$/.test(path)) return route.abort();
     // Exercise the carousel DOM without buffering the full video collection.
     // jp-site.test.mjs independently checks every source and matching poster on disk.
     if (path.endsWith('.mp4')) return route.fulfill({status:204});
@@ -52,11 +56,18 @@ async function fixture(t, browser, width, touch = false, site = origin, mailMode
       await route.abort();
     }
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(hasStage => {
+    // The public checkout excludes the production artwork. Run the existing
+    // homepage and booking checks on the static fallback in that checkout.
+    if (!hasStage) Object.defineProperty(window, 'WebGL2RenderingContext', {value:undefined});
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async text => { window.copied = text; }}});
-  });
+  }, hasStage);
   t.after(() => assert.deepEqual(errors, []));
   return page;
+}
+
+async function waitForOpening(page) {
+  await page.locator('#loader').waitFor({state:'detached', timeout:12000});
 }
 
 async function checkRegistrationPopup(page, expectedTitle, maskedEmail) {
@@ -262,11 +273,59 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
+  test(engine.name() + ' Japanese opening waits for the first interactive frame before scrolling',
+    {skip: !hasStage && 'Requires the Japanese release artwork'}, async t => {
+    const browser = await engine.launch();
+    try {
+      const page = await fixture(t, browser, 1240);
+      const requests = [];
+      page.on('request', request => requests.push(new URL(request.url()).pathname));
+      let release;
+      const held = new Promise(resolve => { release = resolve; });
+      await page.route(origin + '/jp/attic/soulArt.png', async route => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(origin + '/jp/', {waitUntil:'domcontentloaded'});
+      const stage = page.frameLocator('#journey-frame');
+      const choices = stage.locator('.treasure');
+      // All scripts and the hero can finish while the one shared texture is held.
+      await choices.first().waitFor({state:'attached'});
+      await page.waitForFunction(() => +document.querySelector('#loaderNum')?.textContent >= 70);
+      assert.equal(await page.locator('#loader:not(.is-done)').isVisible(), true);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden');
+      assert.equal(await page.locator('#site-header[inert], main[inert]').count(), 2);
+      assert.equal(await page.locator('#journey-frame').evaluate(frame => frame.inert), true);
+      assert.equal(await stage.locator('#stoneLight[data-phase]').count(), 0);
+      release();
+      await waitForOpening(page);
+      assert.equal(await stage.locator('#stoneLight[data-phase]').count(), 1);
+      assert.equal(await page.locator('.journey-wait').count(), 0);
+      assert.equal(requests.filter(path => path === '/jp/attic/soulArt.png').length, 1);
+      assert.ok(!requests.some(path => /^\/jp\/attic\/(?:day\.html|(?:day-)?frames\/|art-\d+)/.test(path) ||
+        path.startsWith('/who-i-love/assets/') || /\.mp[34]$/.test(path)));
+      await page.evaluate(() => scrollTo(0, 124));
+      const header = page.locator('#site-header.scrolled');
+      await header.waitFor();
+      assert.ok(await header.evaluate(el => {
+        const css = getComputedStyle(el);
+        return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none' &&
+          (css.backdropFilter || css.webkitBackdropFilter || 'none') === 'none';
+      }), 'scrolling must keep the scene visible behind the header');
+      await page.click('.nav-links a[href="#character"]');
+      await choices.first().waitFor();
+      assert.equal(await choices.count(), 4);
+      await choices.first().click();
+      await stage.locator('#stoneLight[data-rendered="0000"]').waitFor({timeout:12000});
+    } finally { await browser.close(); }
+  });
+
   test(engine.name() + ' Japanese chapter navigation and original feature clips without a separate PV', async t => {
     const browser = await engine.launch();
     try {
       const page = await fixture(t, browser, 1240);
       await page.goto(origin + '/jp/');
+      await waitForOpening(page);
       assert.equal(await page.locator('#pvVideo, a[href="#pv"]').count(), 0);
       assert.deepEqual(await page.locator('.nav-links a').allTextContents(),
         ['性格と見た目', '彼の一日', '次元を越えて', 'FAQ']);
@@ -307,6 +366,7 @@ for (const engine of [chromium, webkit]) {
     try {
       const page = await fixture(t, browser, 320, false, local);
       await page.goto(local + '/jp/');
+      await waitForOpening(page);
       for (const [width,height] of [[320,568],[390,844],[1240,820]]) {
         await page.setViewportSize({width,height});
         await page.focus('.gift-link');
@@ -368,6 +428,7 @@ for (const engine of [chromium, webkit]) {
       });
       await page.clock.install();
       await page.goto(local + '/jp/');
+      await waitForOpening(page);
       await page.click('#hero .register-link');
       const dialog = page.locator('#preregister[open]');
       const field = dialog.locator('.email-field');
@@ -495,6 +556,7 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#choices.list button');
       await page.click('.q-logo');
       await page.waitForURL(site + '/jp/');
+      await waitForOpening(page);
       await page.click('.quiz-link');
       await page.waitForURL(site + '/jp/#quiz');
       const frame = page.frameLocator('#quiz[open] iframe');
@@ -562,9 +624,12 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
       const page = await fixture(t, browser, 390);
+      await page.goto(origin + '/jp/#faq');
+      assert.equal(await page.locator('#journey-frame[src]').count(), 0);
       await page.goto(origin + '/jp?utm_source=sample#preregister');
       await page.waitForURL(origin + '/jp/?utm_source=sample#preregister');
       await page.waitForSelector('#preregister[open] .mail-start');
+      assert.equal(await page.locator('#journey-frame[src]').count(), 0);
       assert.equal(await page.innerText('#register-title'), 'メールで事前登録');
       assert.equal(await page.locator('#preregister .email-field').count(), 1);
       assert.equal(await page.locator('#pvVideo, a[href="#pv"]').count(), 0);
@@ -579,7 +644,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getAttribute('.quiz-link','href'), '../jp/who-i-love/');
       assert.ok(await page.isVisible('#hero a[href="#preregister"]'));
       assert.ok(await page.isVisible('#faq'));
-      for (const width of [320,390,430,551,768,1240]) {
+      for (const width of [320,390,430,550,551,768,1240]) {
         await page.setViewportSize({width,height:844});
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.ok(await page.locator('.wordmark img').first().evaluate(img => img.naturalWidth > 0));
@@ -588,12 +653,18 @@ for (const engine of [chromium, webkit]) {
           const sound = nav.querySelector('.bgm-toggle').getBoundingClientRect();
           return logo.height <= 46 && Math.abs(logo.top - sound.top) < 3;
         }), 'single-line brand and sound controls at ' + width);
-        assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
-          const [first, ...rest] = links.map(link => link.getBoundingClientRect());
-          return rest.length === 3 && first.width > 0 &&
-            Math.abs(first.left + rest.at(-1).right - innerWidth) < 2 &&
-            rest.every(rect => rect.width > 0 && rect.top === first.top);
-        }), 'four centered chapter links at ' + width);
+        if (width <= 550) {
+          assert.ok(await page.locator('#site-header .nav-links').isHidden());
+          assert.ok(await page.locator('#site-header').evaluate(el => el.clientHeight <= 64));
+          assert.ok(await page.locator('#site-header [data-region-button]').isVisible());
+        } else {
+          assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
+            const [first, ...rest] = links.map(link => link.getBoundingClientRect());
+            return rest.length === 3 && first.width > 0 &&
+              Math.abs(first.left + rest.at(-1).right - innerWidth) < 2 &&
+              rest.every(rect => rect.width > 0 && rect.top === first.top);
+          }), 'four centered chapter links at ' + width);
+        }
         for (const link of ['.quiz-link','#hero .register-link','.gift-link']) {
           assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
         }
@@ -607,7 +678,7 @@ for (const engine of [chromium, webkit]) {
       const home = page.url();
       for (const selector of ['.quiz-link','#diagnosis .action']) {
         await page.click(selector);
-        await page.waitForURL(home + '#quiz');
+        await page.waitForURL(new URL('#quiz', home).href);
         await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();
         await page.keyboard.press('Escape');
         await page.waitForURL(home);

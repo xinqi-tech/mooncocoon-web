@@ -120,12 +120,15 @@ function register(event) {
 }
 document.addEventListener('click', register)
 addEventListener('pagehide', stop)
+let parked = false
 function tick(now) {
   requestAnimationFrame(tick)
   if (suspended) return
   const p = Math.min(11,Math.max(0,beatAt(parent.scrollY / unit)))
   if (now-previous < (p<.25 || p>2.8 && p<6.2 ? 32 : 13)) return
   previous = now
+  if (parked && p === 0) return
+  parked = p === 0
   if (!parent.document.body.classList.contains('in-journey') && p > 10.9) return
   settle(p,now)
   jewels.draw(p,now)
@@ -149,10 +152,18 @@ function tick(now) {
 }
 if (frameHost) {
   addEventListener('error', () => notify('error'), {once:true})
-  addEventListener('DOMContentLoaded', () => {
+  addEventListener('DOMContentLoaded', async () => {
     if (!window.jewels || !window.moonShow) return notify('error')
-    window.journeyAPI = { toggleSound, stop, cancel, getSound, setAmbience, suspend, galleryKey }
-    notify('ready')
-    requestAnimationFrame(tick)
+    try {
+      // Upload the atlas, compile the shader and lay out all four targets
+      // under the parent cover. Only signal after a paint opportunity.
+      await frameHost.soulArt.decode()
+      await new Promise(requestAnimationFrame)
+      jewels.draw(1, performance.now(), true)
+      await new Promise(requestAnimationFrame)
+      window.journeyAPI = { toggleSound, stop, cancel, getSound, setAmbience, suspend, galleryKey }
+      notify('ready')
+      requestAnimationFrame(tick)
+    } catch { notify('error') }
   })
 }

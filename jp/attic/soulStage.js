@@ -20,7 +20,18 @@ const base=[
 const anchors2D=[[.207,-.01],[.065,.019],[.003,-.193],[.013,-.351]]
 const shades=[0,7,4,6]
 const wardrobes=base.map((_,i)=>({role:i,hair:i,outfit:i,color:shades[i]})),over=base.map(()=>0)
-const stills=['../../who-i-love/assets/4016ca2a828c6ef9.webp','../../who-i-love/assets/a6fc67e23964d1c9.webp','../../who-i-love/assets/8a10a26f10b69bbe.webp','../../who-i-love/assets/d55ae03727e53aa2.webp'].map(f=>{let im=new Image;im.src=f;return tex(im)})
+// These portraits back up the fitting room, not the four souls. Keep
+// their downloads out of the opening and warm them on the first scroll.
+const stills=[]
+function prepareStills(){
+ if(stills.length)return
+ for(const id of ['4016ca2a828c6ef9','a6fc67e23964d1c9','8a10a26f10b69bbe','d55ae03727e53aa2']){
+  const im=new Image()
+  im.fetchPriority='low'
+  im.src='../../who-i-love/assets/'+id+'.webp'
+  stills.push(tex(im))
+ }
+}
 const neutral='気になる魂を選んで'
 picker.innerHTML='<div id="choices" role="group" aria-label="魂を選ぶ"></div><p id="discover" aria-live="polite">'+neutral+'</p><h2 id="who">性格も、見た目も、あなた好みに。</h2>'
 const row=(name,key,items)=>'<div role="group" aria-label="'+name+'"><b>'+name+'</b>'+items.map((item,i)=>'<button data-fit="'+key+'" value="'+i+'">'+item+'</button>').join('')+'</div>'
@@ -203,7 +214,7 @@ function init(){
  view=optics(renderer)
  cam=new T.Camera();studio=new T.Scene()
  const vec=()=>U(new T.Vector2())
- uni={real:U(0),ratio:U(1),person:U(stills[0]),previous:U(stills[0]),frame:vec(),origin:vec(),focus:vec(),pin:vec(),pinsize:U(.023),height:U(1),tint:U(new T.Vector3()),clock:U(0),zoom:U(1),wipe:U(1),phone:U(0),open:U(0)}
+ uni={real:U(0),ratio:U(1),person:U(null),previous:U(null),frame:vec(),origin:vec(),focus:vec(),pin:vec(),pinsize:U(.023),height:U(1),tint:U(new T.Vector3()),clock:U(0),zoom:U(1),wipe:U(1),phone:U(0),open:U(0)}
  let field=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:uni,depthTest:false,depthWrite:false,vertexShader:vertex,fragmentShader:silk}))
  field.frustumCulled=false;studio.add(field)
 }
@@ -244,7 +255,8 @@ function film(a,mobile,dt){
  uni.tint.value.set(...pigments[k]);uni.clock.value=tick;uni.zoom.value=zoom;uni.phone.value=+mobile
  renderer.render(studio,cam)
 }
-function draw(n,now){
+function draw(n,now,prime=false){
+ if(!prime&&n>.06&&n<=2.74)prepareStills()
  const dt=Math.min(.1,Math.max(.001,(now-last)/1000));last=now
  if(flight){
   const t=flight

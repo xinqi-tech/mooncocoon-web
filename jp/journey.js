@@ -1,68 +1,101 @@
-/* The registration screen is independent of the film and audio. */
+/* The opening orbit covers the home and the first interactive frame together. */
 (() => {
   'use strict';
-  const loader = document.getElementById('loader');
-  if (!loader) return;
-  if (location.hash || scrollY > 0) {
-    loader.remove();
-    return;
-  }
-  const ring = document.getElementById('loaderRingFill');
-  const light = document.getElementById('loaderProgressLight');
-  const counter = document.getElementById('loaderNum');
-  const start = performance.now();
-  const minTime = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 350;
-  let last = start, target = 0, shown = 0, complete = false, raf;
-  const timer = setTimeout(finish, 8000);
-
-  function paint(value) {
-    const angle = value * 2 * Math.PI;
-    counter.textContent = Math.round(100 * value);
-    loader.setAttribute('aria-valuenow', counter.textContent);
-    ring.setAttribute('stroke-dashoffset', 289.03 * (1 - value));
-    light.setAttribute('x', 36 + 46 * Math.cos(angle));
-    light.setAttribute('y', 36 + 46 * Math.sin(angle));
-  }
-  function finish() {
-    if (complete) return;
-    complete = true;
-    clearTimeout(timer);
-    cancelAnimationFrame(raf);
-    paint(1);
-    loader.classList.add('is-done');
-    setTimeout(() => loader.remove(), 300);
-  }
-  function tick(now) {
-    const elapsed = Math.min(100, Math.max(0, now - last));
-    last = now;
-    shown += (target - shown) * (1 - Math.exp(-elapsed / 70));
-    paint(shown);
-    if (shown > .995 && now - start >= minTime) finish();
-    else raf = requestAnimationFrame(tick);
+  // Background tabs can suspend the player's animation frames. Only count
+  // time in which the page could actually paint towards a failed load.
+  function visibleTimeout(callback, remaining) {
+    let timer, started;
+    function cancel() {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+    }
+    function sync() {
+      if (timer != null) {
+        clearTimeout(timer);
+        timer = null;
+        remaining -= performance.now() - started;
+      }
+      if (document.hidden) return;
+      started = performance.now();
+      timer = setTimeout(() => { cancel(); callback(); }, remaining);
+    }
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return cancel;
   }
 
-  loader.hidden = false;
-  // Include CSS backgrounds as well as the visible controls. The ready
-  // state must mean pixels can be painted, not just that a request ended.
-  const images = [...document.querySelectorAll('#hero img, #site-header .bgm-off')];
-  for (const src of ['../images/banner_bg.webp', '../images/app-ui/reservation-button.png']) {
-    const image = new Image();
-    image.src = src;
-    images.push(image);
-  }
-  for (const image of images) {
-    const settled = () => { target += 1 / images.length; };
-    image.decode().then(settled, settled);
-  }
-  raf = requestAnimationFrame(tick);
-})();
+  function opening() {
+    const loader = document.getElementById('loader');
+    if (!loader) return;
+    if (location.hash || scrollY > 0) {
+      loader.remove();
+      return;
+    }
+    const ring = document.getElementById('loaderRingFill');
+    const light = document.getElementById('loaderProgressLight');
+    const counter = document.getElementById('loaderNum');
+    const start = performance.now();
+    const minTime = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 350;
+    let last = start, decoded = 0, shown = 0, ready = false;
+    // The previous cached HTML put the progress role on the overlay itself.
+    const progress = loader.querySelector('[role="progressbar"]') || loader;
+    const covered = document.querySelectorAll('#site-header, main, .skip-link');
+    for (const node of covered) node.inert = true;
+    // Keep the existing booking dialog within reach even on a stalled network.
+    const book = loader.querySelector('.loader-book');
+    const shortcut = book && setTimeout(() => { book.hidden = false; }, 4000);
+    loader.setAttribute('data-managed', '');
 
-(() => {
-  'use strict';
+    function paint(value) {
+      const angle = value * 2 * Math.PI;
+      counter.textContent = Math.round(100 * value);
+      progress.setAttribute('aria-valuenow', counter.textContent);
+      ring.setAttribute('stroke-dashoffset', 289.03 * (1 - value));
+      light.setAttribute('x', 36 + 46 * Math.cos(angle));
+      light.setAttribute('y', 36 + 46 * Math.sin(angle));
+    }
+    function finish() {
+      clearTimeout(shortcut);
+      for (const node of covered) node.inert = false;
+      paint(1);
+      loader.classList.add('is-done');
+      setTimeout(() => loader.remove(), 300);
+    }
+    function tick(now) {
+      const elapsed = Math.min(100, Math.max(0, now - last));
+      last = now;
+      const target = (decoded + Number(ready)) / (images.length + 1);
+      shown += (target - shown) * (1 - Math.exp(-elapsed / 70));
+      paint(shown);
+      if (shown > .995 && now - start >= minTime) finish();
+      else requestAnimationFrame(tick);
+    }
+
+    loader.hidden = false;
+    // Include CSS backgrounds as well as the visible controls. The ready
+    // state must mean pixels can be painted, not just that a request ended.
+    const images = [...document.querySelectorAll('#hero img, #site-header .bgm-off')];
+    for (const src of ['../images/banner_bg.webp', '../images/app-ui/reservation-button.png']) {
+      const image = new Image();
+      image.src = src;
+      images.push(image);
+    }
+    // An unresponsive image must not trap the page. This limit only
+    // settles the home images, never the independent player gate.
+    const stopImages = visibleTimeout(() => { decoded = images.length; }, 20000);
+    function settled() {
+      if (decoded === images.length) return;
+      if (++decoded === images.length) stopImages();
+    }
+    for (const image of images) image.decode().then(settled, settled);
+    requestAnimationFrame(tick);
+    return () => { ready = true; };
+  }
+
+  const finishOpening = opening();
   const root = document.documentElement;
   const journey = document.getElementById('journey');
   const frame = document.getElementById('journey-frame');
-  const waiting = journey.querySelector('.journey-wait');
   const header = document.getElementById('site-header');
   const hero = document.getElementById('hero');
   const bgm = header.querySelector('[data-bgm-audio]');
@@ -84,34 +117,23 @@
     {...destination('together'), position: travel + 4}
   ];
   // A previously cached header may still carry only the old module link.
-  if (chapters.some(({section, link}) => !section || !link)) return;
+  if (chapters.some(({section, link}) => !section || !link)) return finishOpening?.();
   const destinations = [...chapters, destination('faq')];
   const score = window.createJourneyScore?.(bgm);
   const chapterAt = position => chapters[position < 2.46 ? 0 : position < travel + 3.54 ? 1 : 2];
-  let api, deadline, active = false, failed = false, suspended = false;
+  let api, stopDeadline, active = false, failed = false, suspended = false;
   let lastHeight = 0, lastPosition = 0, currentLink;
-  // Share one decoded sprite sheet with the same-origin player. No WebGL,
-  // videos or wardrobe sheets are started by an idle visit to the hero.
-  let artState = 'idle';
-  function prepareArt(priority) {
-    if (failed || artState !== 'idle') return;
-    artState = 'pending';
+  // Start the two independent requests together. The player uses this exact
+  // image as its WebGL texture and acknowledges the first draw, not DOM ready.
+  function prepareStage() {
+    if (failed || frame.hasAttribute('src')) return;
     const image = frame.soulArt = new Image();
-    image.fetchPriority = priority;
+    image.fetchPriority = 'high';
     image.src = './attic/soulArt.png';
-    image.decode().then(() => {
-      artState = 'ready';
-      draw();
-    }, () => {
-      artState = 'failed';
-      draw();
-    });
+    frame.hidden = false;
+    stopDeadline = visibleTimeout(fallback, 15000);
+    frame.src = './attic/index.html?v=20270102-1';
   }
-  addEventListener('load', () => {
-    const connection = navigator.connection;
-    if (location.hash || document.hidden || connection?.saveData || /2g/.test(connection?.effectiveType)) return;
-    if (root.classList.contains('journey-on')) prepareArt('low');
-  }, {once:true});
 
   function syncOverlay() {
     root.classList.toggle('journey-locked', active && frame.hasAttribute('locked'));
@@ -191,24 +213,26 @@
   function fallback() {
     if (failed) return;
     failed = true;
-    clearTimeout(deadline);
+    stopDeadline?.();
     const past = scrollY - journey.offsetHeight;
-    const entered = active;
+    const entered = lastPosition > .49 && past < 0;
     engage(false);
+    if (!api) finishOpening?.();
     api = null;
     root.classList.remove('journey-on');
     frame.remove();
-    waiting.remove();
     if (past >= 0) scrollTo({top: journey.offsetHeight + past, behavior: 'instant'});
     else if (entered) chapterAt(lastPosition).section.scrollIntoView({behavior: 'instant'});
     highlight(innerHeight);
   }
 
   frame.addEventListener('journey-error', fallback);
+  frame.addEventListener('error', fallback);
   frame.addEventListener('journey-ready', () => {
     if (failed) return;
     api = frame.contentWindow.journeyAPI;
     if (!api) return fallback();
+    stopDeadline?.();
     // Pointer events in an iframe never bubble to the region menu outside.
     frame.contentDocument.addEventListener('pointerdown', () => {
       header.querySelector('.region-switcher.is-open [data-region-button]')?.click();
@@ -220,6 +244,7 @@
     syncPlayback();
     draw();
     syncSound();
+    finishOpening?.();
   }, {once:true});
 
   function draw() {
@@ -236,27 +261,15 @@
     lastPosition = position;
     lastHeight = height;
     const inside = scrollY < (length - .5) * height;
-    if (position > .06 && inside && !frame.hasAttribute('src')) {
-      prepareArt('high');
-      frame.hidden = false;
-      frame.src = './attic/index.html?v=20270101-5';
-    }
-    const t = Math.max(0, Math.min(1, (position - .17) / .52));
+    if (position > .06 && inside) prepareStage();
+    // Direct booking / FAQ links skip the orbit. If those visitors come
+    // back to the film, keep the complete hero in place until it is ready.
+    const t = api ? Math.max(0, Math.min(1, (position - .17) / .52)) : 0;
     hero.style.setProperty('--hero-opacity', 1 - t*t*(3 - 2*t));
-    engage(inside && position > .49);
+    engage(!!api && inside && position > .49);
     highlight(height);
-    const needsArt = active && chapterAt(position) === chapters[0];
-    if (needsArt && artState === 'failed') return fallback();
-    const loading = active && (!api || (needsArt && artState !== 'ready'));
-    if (loading && !deadline) deadline = setTimeout(fallback, 25000);
-    if (!loading && deadline) {
-      clearTimeout(deadline);
-      deadline = null;
-    }
-    const disabled = !active || loading;
-    const hideStatus = !loading;
+    const disabled = !active;
     if (frame.inert !== disabled) frame.inert = disabled;
-    if (waiting.hidden !== hideStatus) waiting.hidden = hideStatus;
   }
 
   if (!CSS.supports('overflow', 'clip') || !window.WebGL2RenderingContext) {
@@ -264,7 +277,7 @@
     addEventListener('scroll', markSection, {passive:true});
     addEventListener('resize', markSection);
     markSection();
-    return;
+    return finishOpening?.();
   }
   journey.style.setProperty('--journey-length', length);
   root.classList.add('journey-on');
@@ -307,5 +320,9 @@
   addEventListener('scroll', draw, {passive:true});
   addEventListener('resize', draw);
   addEventListener('pageshow', draw);
+  if (finishOpening) {
+    if (navigator.connection?.saveData) finishOpening();
+    else prepareStage();
+  }
   draw();
 })();

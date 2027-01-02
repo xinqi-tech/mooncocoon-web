@@ -31,19 +31,19 @@
   <link rel="preload" href="../images/banner_bg.webp" as="image" fetchpriority="high">
   <link rel="preload" href="../images/app-ui/reservation-button.png" as="image" fetchpriority="high">
   <link rel="stylesheet" href="../app-ui.css">
-  <link rel="stylesheet" href="../jp/creator.css?v=20270101-5">
+  <link rel="stylesheet" href="../jp/creator.css?v=20270102-1">
   <script defer src="../title-plates.js"></script>
   <script defer src="../region.js"></script>
   <link rel="stylesheet" href="../jp/registration.css?v=20270101-2">
   <script defer src="../jp/registration.js?v=20270101-2"></script>
   <script defer src="../jp/site.js"></script>
-  <link rel="stylesheet" href="../jp/journey.css?v=20270101-5">
+  <link rel="stylesheet" href="../jp/journey.css?v=20270102-2">
   <script defer src="../jp/score.js?v=20270101-5"></script>
-  <script defer src="../jp/journey.js?v=20270101-5"></script>
+  <script defer src="../jp/journey.js?v=20270102-1"></script>
 </head>
 <body class="creation home">
-  <div class="journey-loader" hidden id="loader" role="progressbar" aria-label="読み込み中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-    <div class="loader-bg"></div>
+  <div class="journey-loader" hidden id="loader">
+    <div class="loader-bg" role="progressbar" aria-label="読み込み中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
     <div class="loader-stage">
       <div class="loader-textring" aria-hidden="true">
         <svg viewBox="0 0 320 320">
@@ -71,13 +71,17 @@
       </div>
     </div>
     <div class="loader-label">LunaKoru · 読み込み中</div>
+    <a class="loader-book" href="#preregister" aria-haspopup="dialog" hidden>事前登録</a>
   </div>
   <script>
     // Cover the first paint even if the deferred scripts arrive late.
     if (!location.hash && !scrollY) {
       const overlay = document.getElementById('loader');
       overlay.hidden = false;
-      setTimeout(() => overlay.remove(), 9000);
+      // Only recover a missing host script. A running host owns the gate.
+      setTimeout(() => {
+        if (!overlay.hasAttribute('data-managed')) overlay.remove();
+      }, 15000);
     }
   </script>
   <a class="skip-link" href="#hero">本文へ移動</a>
@@ -120,10 +124,6 @@
           <a class="scroll-hint" href="#character" aria-label="性格と見た目を選ぶ"><img src="../images/app-ui/down.png" alt=""></a>
         </section>
         <iframe id="journey-frame" title="彼と過ごす一日と、ふたりの物語" inert hidden></iframe>
-        <div class="journey-wait" hidden>
-          <p role="status">物語を読み込んでいます…</p>
-          <a href="#modules">機能紹介へ進む</a>
-        </div>
       </div>
     </div>
     <section class="modules" id="modules" aria-label="機能紹介">

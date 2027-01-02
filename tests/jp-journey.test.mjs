@@ -28,7 +28,7 @@ test('日本の公式ドメインで広告パラメータと登録先を保っ�
 
 // Run the shipping handlers. The simulated browser records frame requests and
 // scroll destinations without loading video, WebGL or mail services.
-function browser({hash = '', height = 844, webgl = true, decode = () => Promise.resolve()} = {}) {
+function browser({hash = '', height = 844, webgl = true, saveData = false, decode = () => Promise.resolve()} = {}) {
   const nodes = new Map(), loads = [], timers = new Set();
   function find(selector) {
     if (nodes.has(selector)) return nodes.get(selector);
@@ -55,14 +55,14 @@ function browser({hash = '', height = 844, webgl = true, decode = () => Promise.
   const document = Object.assign(find('document'), {
     documentElement: find('html'), body: find('body'), getElementById: id => find('#' + id)
   });
-  const viewport = new EventTarget();
+  const viewport = new EventTarget(), frames = [];
   const world = {
     document, location: {hash}, scrollY: 0, innerHeight: height, Event, performance,
     CSS: {supports: () => true}, WebGL2RenderingContext: webgl, Image: class { decode() { return decode(this.src); } },
-    navigator: {},
+    navigator: {connection: {saveData}},
     MutationObserver: class { observe() {} }, matchMedia: () => ({matches: true}),
-    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
-    requestAnimationFrame() {}, cancelAnimationFrame() {},
+    setTimeout(fn, delay) { fn.delay = delay; timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
+    requestAnimationFrame(callback) { frames.push(callback); },
     addEventListener: viewport.addEventListener.bind(viewport),
     dispatchEvent: viewport.dispatchEvent.bind(viewport),
     scrollTo({top}) { world.scrollY = top; viewport.dispatchEvent(new Event('scroll')); }
@@ -76,90 +76,166 @@ function browser({hash = '', height = 844, webgl = true, decode = () => Promise.
   runInNewContext(host, world);
   const length = journey.style['--journey-length'] * height;
   journey.offsetHeight = length;
-  return {world, find, frame, loads, length, timers};
+  function ready(api = {}) {
+    frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop() {}, ...api}};
+    frame.contentDocument = new EventTarget();
+    frame.dispatchEvent(new Event('journey-ready'));
+  }
+  function paint() {
+    for (let i = 1; i <= 10; i++) {
+      for (const callback of frames.splice(0)) callback(performance.now() + i * 100);
+    }
+  }
+  return {world, find, frame, loads, length, timers, ready, paint};
 }
 
-test('初回表示と事前登録・FAQ・機能一覧への直リンクは重いシーンを読み込まない', () => {
+test('事前登録・FAQ・機能一覧への直リンクは演出を先読みしない', () => {
   assert.match(home, /<iframe\b[^>]*id="journey-frame"[^>]*>/);
   assert.doesNotMatch(home, /<iframe\b[^>]*\bsrc=|<link\b[^>]*href="[^"]*attic\//);
   assert.match(home, /class="register-link" href="#preregister" aria-haspopup="dialog">事前登録<\/a>/);
   assert.match(home, /<dialog id="preregister"/);
-  for (const hash of ['', '#preregister', '#faq', '#modules']) {
+  for (const hash of ['#preregister', '#faq', '#modules']) {
     const {world, frame, length, loads, find} = browser({hash});
     if (hash === '#faq' || hash === '#modules') world.scrollTo({top: length - 104});
     world.dispatchEvent(new Event('pageshow'));
     assert.deepEqual(loads, [], hash);
     assert.ok(frame.inert);
     assert.ok(!find('#hero').inert);
-    if (hash) assert.ok(find('#loader').removed);
+    assert.ok(find('#loader').removed);
   }
 });
 
-test('スクロールで一度だけ読み込み、準備ができたら操作を渡す', async () => {
-  const {world, frame, find, loads} = browser();
-  world.scrollTo({top: 1});
-  assert.deepEqual(loads, []);
-  world.scrollTo({top: world.innerHeight});
-  assert.deepEqual(loads, ['./attic/index.html?v=20270101-5']);
-  assert.ok(frame.inert);
-  let stopped = 0;
-  frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop: () => stopped++}};
-  frame.contentDocument = new EventTarget();
-  frame.dispatchEvent(new Event('journey-ready'));
-  assert.equal(frame.inert, true);
-  await Promise.resolve();
-  assert.equal(frame.inert, false);
-  assert.equal(find('#hero').inert, true);
-  world.scrollTo({top: 0});
-  assert.equal(stopped, 1);
-  assert.equal(find('#hero').inert, false);
-  find('a[href="#character"]').click();
-  assert.equal(frame.inert, false);
-  assert.equal(loads.length, 1);
+test('初回は画像と最初の描画を両方待ち、二つ目の読み込み画面を出さない', async () => {
+  assert.doesNotMatch(home, /journey-wait|物語を読み込んでいます/);
+  for (const imageFirst of [true, false]) {
+    let release;
+    const {world, frame, find, loads, ready, paint} = browser({decode: src =>
+      src.endsWith('reservation-button.png') ? new Promise(resolve => { release = resolve; }) : Promise.resolve()});
+    assert.deepEqual(loads, ['./attic/index.html?v=20270102-1']);
+    assert.equal(frame.soulArt.src, './attic/soulArt.png');
+    assert.ok(frame.inert);
+    let stopped = 0;
+    const scene = () => ready({stop: () => stopped++});
+    (imageFirst ? release : scene)();
+    await Promise.resolve();
+    paint();
+    assert.ok(!find('#loader').classList.has('is-done'));
+    assert.ok(+find('#loaderNum').textContent < 100);
+    (imageFirst ? scene : release)();
+    await Promise.resolve();
+    paint();
+    assert.ok(find('#loader').classList.has('is-done'));
+    assert.equal(+find('#loaderNum').textContent, 100);
+    assert.ok(frame.inert);
+    world.scrollTo({top: world.innerHeight});
+    assert.equal(frame.inert, false);
+    assert.ok(find('#hero').inert);
+    world.scrollTo({top: 0});
+    assert.equal(stopped, 1);
+    assert.equal(find('#hero').inert, false);
+    find('a[href="#character"]').click();
+    assert.equal(loads.length, 1);
+  }
 });
 
-test('魂の画像は一度だけ先読みし、読み込み中は空の役柄を選択させない', async () => {
-  const requests = [];
+test('トップ画像だけが応答しない場合は期限後に解除し、遅い画像が戻っても二度開かない', async () => {
   let release;
-  const {world, frame, find} = browser({decode(src) {
-    requests.push(src);
-    if (src.endsWith('soulArt.png')) return new Promise(resolve => { release = resolve; });
-    return Promise.resolve();
-  }});
-  world.dispatchEvent(new Event('load'));
-  assert.ok(requests.some(src => src.endsWith('reservation-button.png')));
-  find('a[href="#character"]').click();
-  frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}}};
-  frame.contentDocument = new EventTarget();
-  frame.dispatchEvent(new Event('journey-ready'));
-  assert.ok(frame.inert);
-  assert.equal(find('.journey-wait').hidden, false);
-  find('a[href="#day"]').click();
-  assert.equal(frame.inert, false);
-  find('a[href="#character"]').click();
-  assert.ok(frame.inert);
+  const {world, find, timers, ready, paint} = browser({decode: src =>
+    src.endsWith('reservation-button.png') ? new Promise(resolve => { release = resolve; }) : Promise.resolve()});
+  await Promise.resolve();
+  ready();
+  paint();
+  assert.ok(!find('#loader').classList.has('is-done'));
+  world.document.hidden = true;
+  world.document.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(![...timers].some(timer => timer.delay > 10000));
+  world.document.hidden = false;
+  world.document.dispatchEvent(new Event('visibilitychange'));
+  [...timers].find(timer => timer.delay > 15000)();
+  paint();
+  assert.ok(find('#loader').classList.has('is-done'));
   release();
   await Promise.resolve();
-  assert.equal(frame.inert, false);
-  assert.equal(requests.filter(src => src.endsWith('soulArt.png')).length, 1);
+  paint();
+  assert.equal([...timers].filter(timer => timer.delay === 300).length, 1);
 });
 
-test('魂の画像がないときは対応する紹介へ戻り、直接予約と省データでは先読みしない', async () => {
-  for (const hash of ['#preregister', '']) {
-    const {world, frame} = browser({hash});
-    world.navigator.connection = {saveData: !hash};
-    world.dispatchEvent(new Event('load'));
-    assert.ok(!frame.soulArt);
-  }
-  const {frame, find} = browser({decode: src => src.endsWith('soulArt.png') ? Promise.reject() : Promise.resolve()});
-  find('a[href="#character"]').click();
+test('バックグラウンドで描画が止まっても演出の制限時間を消費しない', async () => {
+  const {world, frame, timers, ready, paint, find} = browser();
   await Promise.resolve();
+  assert.ok([...timers].some(timer => timer.delay === 15000));
+  world.document.hidden = true;
+  world.document.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(![...timers].some(timer => timer.delay > 10000));
+  world.document.hidden = false;
+  world.document.dispatchEvent(new Event('visibilitychange'));
+  ready();
+  paint();
+  assert.ok(!frame.removed);
+  assert.ok(find('#loader').classList.has('is-done'));
+  assert.ok(![...timers].some(timer => timer.delay > 10000));
+});
+
+test('画像のデコードと描画フレームの後でのみプレイヤーが準備完了を通知する', async () => {
+  for (const fail of [false, true]) {
+    const events = [], frames = [];
+    let start;
+    const frame = Object.assign(new EventTarget(), {id:'journey-frame',
+      soulArt:{async decode() { events.push('decode'); if (fail) throw new Error('image'); }}});
+    for (const name of ['ready', 'error']) frame.addEventListener('journey-' + name, () => events.push(name));
+    const child = {
+      frameElement:frame, innerHeight:844, matchMedia:()=>({matches:false}), Event, performance,
+      document:{addEventListener(){}}, moonShow:{}, jewels:{draw(n) { events.push('draw ' + n); }},
+      requestAnimationFrame:fn=>frames.push(fn),
+      addEventListener(name, fn) { if (name === 'DOMContentLoaded') start = fn; }
+    };
+    child.window = child;
+    runInNewContext(source('attic/player.js'), child);
+    const done = start();
+    await new Promise(resolve => setImmediate(resolve));
+    if (!fail) {
+      assert.deepEqual(events, ['decode']);
+      frames.shift()();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(events, ['decode','draw 1']);
+      frames.shift()();
+    }
+    await done;
+    assert.deepEqual(events, fail ? ['decode','error'] : ['decode','draw 1','ready']);
+  }
+});
+
+test('省データでは訪問だけで演出を取得せず、準備が整うまではトップを表示する', async () => {
+  const {frame, find, loads, ready, paint} = browser({saveData:true});
+  await Promise.resolve();
+  paint();
+  assert.ok(find('#loader').classList.has('is-done'));
+  assert.deepEqual(loads, []);
+  find('a[href="#character"]').click();
+  assert.equal(loads.length, 1);
+  assert.equal(find('#hero').style['--hero-opacity'], 1);
+  assert.ok(frame.inert);
+  ready();
+  assert.equal(frame.inert, false);
+  assert.equal(find('#hero').style['--hero-opacity'], 0);
+});
+
+test('初回の描画に失敗しても予約でき、遅れて届いた完了通知を無視する', async () => {
+  const {frame, find, ready, paint} = browser();
+  frame.dispatchEvent(new Event('journey-error'));
+  await Promise.resolve();
+  paint();
+  ready();
   assert.ok(frame.removed);
-  assert.ok(find('#character').scrolled);
+  assert.ok(find('#loader').classList.has('is-done'));
+  assert.ok(!find('#hero').inert);
+  assert.ok(!find('#character').scrolled);
+  assert.ok(!find('html').classList.contains('journey-on'));
 });
 
 test('三つの索引は対応するシーンに移動し、逆スクロールでも現在地が変わる', () => {
-  const {world, find, frame} = browser();
+  const {world, find, frame, ready} = browser();
+  ready();
   const child = {...world, parent: world, startDay() {}, reduced: true};
   child.window = child;
   runInNewContext(source('attic/timeline.js'), child);
@@ -180,7 +256,8 @@ test('三つの索引は対応するシーンに移動し、逆スクロール�
 });
 
 test('アドレスバーや画面の回転で高さが変わっても同じシーンにいる', () => {
-  const {world, find} = browser();
+  const {world, find, ready} = browser();
+  ready();
   const position = 17719 / 844;
   world.scrollTo({top: 17719});
   for (const height of [760,390,844]) {

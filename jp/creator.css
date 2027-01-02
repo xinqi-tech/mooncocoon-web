@@ -61,9 +61,18 @@ body.home::before { background-position: center; filter: blur(3px); }
 body.home::after { background: linear-gradient(120deg,rgba(3,13,32,.78),rgba(6,20,47,.54)); }
 .home #site-header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
-  background: linear-gradient(rgba(3,13,32,.7),transparent);
+  background: transparent;
 }
-.home #site-header.scrolled { background: rgba(3,13,32,.84); backdrop-filter: blur(14px); }
+/* Fade past the navigation like the domestic home, keeping the scene visible. */
+.home #site-header::before {
+  content: ""; position: absolute; inset: 0 0 -80px; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg,rgba(3,13,32,.68),rgba(3,13,32,.55) 30%,rgba(3,13,32,.3) 60%,transparent);
+  opacity: 0; transition: opacity .5s;
+}
+.home #site-header.scrolled::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .home #site-header::before { transition: none; }
+}
 .home .nav { min-height: var(--header-height); width: min(100%,1440px); padding: 10px var(--page-x); }
 /* The supplied PNG includes transparent margins around the artwork. */
 .home .wordmark { width: 124px; flex-shrink: 0; justify-content: center; }
