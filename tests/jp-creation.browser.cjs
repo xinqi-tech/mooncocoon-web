@@ -262,12 +262,14 @@ for (const engine of [chromium, webkit]) {
     } finally { await browser.close(); }
   });
 
-  test(engine.name() + ' Japanese feature tabs, original clips and desktop PV', async t => {
+  test(engine.name() + ' Japanese chapter navigation and original feature clips without a separate PV', async t => {
     const browser = await engine.launch();
     try {
       const page = await fixture(t, browser, 1240);
       await page.goto(origin + '/jp/');
-      assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv\.mp4(?:\?|$)/);
+      assert.equal(await page.locator('#pvVideo, a[href="#pv"]').count(), 0);
+      assert.deepEqual(await page.locator('.nav-links a').allTextContents(),
+        ['性格と見た目', '彼の一日', '次元を越えて', 'FAQ']);
       const groups = page.locator('#modules .module');
       assert.equal(await groups.count(), 3);
       const sources = new Set();
@@ -328,7 +330,7 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#preregister[open]');
       await page.mouse.click(4, 4);
       await page.waitForURL(local + '/jp/');
-      await page.click('.nav-links a[href="#preregister"]');
+      await page.click('#hero .register-link');
       await page.waitForSelector('#preregister[open]');
       await page.goBack();
       await page.waitForSelector('dialog[open]', {state:'hidden'});
@@ -565,7 +567,7 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#preregister[open] .mail-start');
       assert.equal(await page.innerText('#register-title'), 'メールで事前登録');
       assert.equal(await page.locator('#preregister .email-field').count(), 1);
-      assert.match(await page.getAttribute('#pvVideo video','src'), /\/pv_720\.mp4(?:\?|$)/);
+      assert.equal(await page.locator('#pvVideo, a[href="#pv"]').count(), 0);
       assert.equal(await page.locator('.stores, #preregister input[type=tel], #hero a[href*="#blank"]').count(), 0);
       await page.click('#preregister .see-gifts');
       await page.waitForSelector('#benefits[open]');
@@ -577,7 +579,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getAttribute('.quiz-link','href'), '../jp/who-i-love/');
       assert.ok(await page.isVisible('#hero a[href="#preregister"]'));
       assert.ok(await page.isVisible('#faq'));
-      for (const width of [320,390,430,768,1240]) {
+      for (const width of [320,390,430,551,768,1240]) {
         await page.setViewportSize({width,height:844});
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.ok(await page.locator('.wordmark img').first().evaluate(img => img.naturalWidth > 0));
@@ -586,14 +588,24 @@ for (const engine of [chromium, webkit]) {
           const sound = nav.querySelector('.bgm-toggle').getBoundingClientRect();
           return logo.height <= 46 && Math.abs(logo.top - sound.top) < 3;
         }), 'single-line brand and sound controls at ' + width);
+        assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
+          const [first, ...rest] = links.map(link => link.getBoundingClientRect());
+          return rest.length === 3 && first.width > 0 &&
+            Math.abs(first.left + rest.at(-1).right - innerWidth) < 2 &&
+            rest.every(rect => rect.width > 0 && rect.top === first.top);
+        }), 'four centered chapter links at ' + width);
         for (const link of ['.quiz-link','#hero .register-link','.gift-link']) {
           assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
         }
       }
       await page.click('label[for=shy]');
       assert.match(await page.innerText('blockquote:visible'), /会いたかった/);
+      // The hero is sticky and inert during the film. Return via the real
+      // brand link before exercising the hero's quiz entry point.
+      await page.click('#site-header .wordmark');
+      await page.waitForFunction(() => scrollY === 0 && !document.getElementById('hero').inert);
       const home = page.url();
-      for (const selector of ['.quiz-link','.nav-links a[href$="/who-i-love/"]','#diagnosis .action']) {
+      for (const selector of ['.quiz-link','#diagnosis .action']) {
         await page.click(selector);
         await page.waitForURL(home + '#quiz');
         await page.frameLocator('#quiz[open] iframe').locator('#choices button[data-active=true]').waitFor();

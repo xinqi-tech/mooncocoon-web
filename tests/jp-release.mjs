@@ -21,6 +21,7 @@ const code = new Set([
 const assets = new Set([
   'day.html', 'skin.css', 'ringSans.woff2', 'ringSerif.woff2', 'stories.js', 'media.js',
   'three.js', 'studio.js', 'autumn.jpg', 'summer.jpg', 'poster.jpg', 'screening.png',
+  'mirror-bgm.mp3', 'change.mp3', 'select.mp3',
   'listening.png', 'soulArt.png', 'spark.png', 'cover.mp3', 'seat.mp4', 'pick-0.mp3', 'pick-1.mp3'
 ]);
 for (let i = 0; i < 105; i++) assets.add('art-' + i + '.webp');
@@ -28,7 +29,7 @@ for (let i = 0; i < 64; i++) {
   for (let color = 0; color < 9; color++) {
     const filename = i.toString(4).padStart(3, '0') + color + '.webp';
     assets.add('frames/hd-' + filename);
-    assets.add('day-frames/hd-' + filename);
+    assets.add('day-frames/rh-' + filename);
   }
 }
 assert.deepEqual(new Set(hashes.keys()), assets, 'Incomplete Japan asset list');

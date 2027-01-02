@@ -98,10 +98,11 @@ void main(){
 }`
 export function optics(renderer){
  const scene=new T.Scene(),camera=new T.Camera()
- const image=new Image()
+ const image=window.frameElement?.soulArt || new Image()
  const atlas=new T.Texture(image)
- image.onload=()=>{atlas.needsUpdate=true}
- image.src='soulArt.png'
+ if(image.complete && image.naturalWidth)atlas.needsUpdate=true
+ else image.addEventListener('load',()=>{atlas.needsUpdate=true},{once:true})
+ if(!image.src)image.src='soulArt.png'
  const u={time:U(0),aspect:U(1),alpha:U(0),strength:U(0),phase:U(0),zoom:U(1),pan:U(new T.Vector2()),gaze:U(new T.Vector2()),ink:U(new T.Vector3()),
    art:U(atlas),coords:U(pigments.map(()=>new T.Vector4())),pigments:U(pigments.map(c=>new T.Vector3(...c))),
    atlas:U([[.271,.754],[.747,.75],[.289,.268],[.735,.255]].map(x=>new T.Vector2(...x)))}

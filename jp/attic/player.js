@@ -3,8 +3,8 @@
 const frameHost = window.frameElement
 if (!frameHost || frameHost.id !== 'journey-frame') location.replace('../')
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
-const music = $('music')
-let unit = innerHeight * .82, enabled = false, lastAudio, previous = 0, inDay = false
+let ambience = false, lastButton, lastStory
+let unit = innerHeight * .82, lastAudio, previous = 0, inDay = false
 let suspended = false, pausedAt = 0
 // Only finish an interrupted dissolve. Do not snap the clock, the cover
 // gallery, a held gesture, or the native sections below the presentation.
@@ -57,16 +57,23 @@ function startDay(frame) {
         }
         clearTimeout(deadline)
         done = true
+        setAmbience(ambience)
       }
       observer.observe(world, {attributes:true, attributeFilter:['data-actor']})
       check()
     }, {once:true})
-    frame.src = 'day.html?v=20270101-3'
+    frame.src = 'day.html?v=20270101-5'
   } catch { fail() }
 }
 function dayButton() { return $('dayPlayer').contentDocument?.getElementById('sound') }
 function getSound() {
-  return inDay ? dayButton()?.getAttribute('aria-pressed') === 'true' : (window.moonShow?.soundState() ?? enabled)
+  return window.moonShow?.soundState() ?? null
+}
+function setAmbience(on) {
+  ambience = on
+  const button = inDay && dayButton()
+  if (button && (button.getAttribute('aria-pressed') === 'true') !== on) button.click()
+  lastButton = button
 }
 function cancel() {
   settleAt = 0
@@ -75,9 +82,7 @@ function cancel() {
 }
 function stop() {
   cancel()
-  enabled = false
-  music.pause()
-  if (inDay && getSound()) dayButton().click()
+  setAmbience(false)
   dayFilm.active = false
   $('dayPlayer').contentWindow?.stopJourney?.()
   window.moonShow?.stop()
@@ -97,9 +102,7 @@ function suspend(value) {
   if (parent.document.body.classList.contains('in-journey')) {
     parent.scrollTo({top:parent.scrollY,behavior:'instant'})
   }
-  enabled = false
-  music.pause()
-  if (inDay && getSound()) dayButton().click()
+  setAmbience(false)
   notify('sound')
 }
 function galleryKey(key) {
@@ -107,14 +110,7 @@ function galleryKey(key) {
   return !dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true}))
 }
 function toggleSound() {
-  if (inDay) dayButton()?.click()
-  else if (window.moonShow?.soundState() != null) moonShow.toggleSound()
-  else if (enabled) { music.pause(); enabled = false }
-  else {
-    enabled = true
-    music.volume = .19
-    music.play().catch(() => { enabled = false })
-  }
+  if (!suspended) window.moonShow?.toggleSound()
 }
 function register(event) {
   if (!event.target.closest('a[href="#preregister"]')) return
@@ -133,11 +129,17 @@ function tick(now) {
   if (!parent.document.body.classList.contains('in-journey') && p > 10.9) return
   settle(p,now)
   jewels.draw(p,now)
-  const opacity = dayFilm.show(p,now)
+  dayFilm.show(p,now)
   inDay = p>=2.46 && p<=6.54
+  // The nested day player may finish booting after a direct navigation.
+  if ((inDay && dayButton()) !== lastButton) setAmbience(ambience)
   jewels.drawStories(p,now)
+  const story = $('stories').dataset.story
+  if (story !== lastStory) {
+    if (lastStory != null && !$('stories').inert) notify('page')
+    lastStory = story
+  }
   $('stage').inert = p<.49 || p>=2.46
-  if (enabled) music.volume = .19*(1-opacity)*Math.max(0,Math.min(1,(7.92-p)*10),Math.min(1,(p-10.66)*4))
   moonShow.draw(p,now)
   const popup = $('dayPlayer').contentDocument?.getElementById('mail')?.open
   frameHost.toggleAttribute('covered', !!popup || $('dusk').classList.contains('dx-large'))
@@ -149,7 +151,7 @@ if (frameHost) {
   addEventListener('error', () => notify('error'), {once:true})
   addEventListener('DOMContentLoaded', () => {
     if (!window.jewels || !window.moonShow) return notify('error')
-    window.journeyAPI = { toggleSound, stop, cancel, getSound, suspend, galleryKey }
+    window.journeyAPI = { toggleSound, stop, cancel, getSound, setAmbience, suspend, galleryKey }
     notify('ready')
     requestAnimationFrame(tick)
   })

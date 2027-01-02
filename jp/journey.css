@@ -35,7 +35,7 @@
 @media(max-height:430px){.loader-stage{width:min(60svh,250px);height:min(60svh,250px)}.loader-ring{width:60%;height:60%}.loader-label{margin-top:5svh}.loader-percent{font-size:9svh}}
 
 /* The hero and the interactive film share one viewport and one scroll position.
-   With scripts disabled or the stage unavailable, the PV follows the hero. */
+   With scripts disabled or the stage unavailable, the three feature sections follow the hero. */
 html.journey-on { scroll-behavior: auto; }
 html.journey-locked { overflow: hidden; }
 .journey-on #journey { height: calc(var(--journey-length) * 100vh); height: calc(var(--journey-length) * 100dvh); }
@@ -54,11 +54,30 @@ html.journey-locked { overflow: hidden; }
 }
 .journey-wait a { font: 400 .85rem/2.8 var(--sans); text-underline-offset: .35em; }
 /* The wordmark and the two controls have different widths. Keep the
-   anchor of the five links independent of both, including wide displays. */
-@media(min-width:881px){
+   center of the chapter index independent of both, including wide displays. */
+@media(min-width:551px){
   .home #site-header .nav { position: relative; }
   .home #site-header .nav-links {
-    position: absolute; inset-inline-start: 50%; transform: translateX(-50%); margin: 0;
+    position: absolute; inset-inline-start: 50%; transform: translateX(-50%);
+    width: auto; margin: 0;
+  }
+}
+@media(min-width:551px) and (max-width:880px){
+  .home { --header-height: 64px; }
+  .home #site-header .nav-links { gap: 4px; }
+}
+@media(min-width:551px) and (max-width:639px){
+  .home #site-header .nav { gap: 6px; padding-inline: 10px; }
+  .home #site-header .wordmark, .home #site-header .wordmark img { width: 90px; }
+  .home #site-header .region-switcher button { padding-inline: 6px; }
+  .home #site-header .nav-links { gap: 2px; }
+  .home #site-header .nav-links a { letter-spacing: .02em; padding-inline: 4px; }
+}
+@media(max-width:550px){
+  .home #site-header .nav-links { gap: clamp(2px, 2vw, 12px); }
+  .home #site-header .nav-links a {
+    justify-content: center; min-width: 44px; padding-inline: clamp(4px, 1.75vw, 10px);
+    font-size: 12px; letter-spacing: .02em;
   }
 }
 .home #site-header .nav-links a { padding-block: 0; line-height: 1.4; }
@@ -66,29 +85,14 @@ html.journey-locked { overflow: hidden; }
 .home.in-journey #site-header { background: linear-gradient(180deg,#030d20a8,transparent); backdrop-filter: none; }
 .home.in-journey #site-header .nav { padding-top: max(10px,env(safe-area-inset-top)); }
 .home.in-journey #site-header[hidden] { display: none; }
-@media(max-width:880px),(max-height:510px){
-  .home.in-journey #site-header .nav-links {
-    display: flex; position: static; transform: none; width: auto; order: 0; flex-shrink: 0;
-  }
-  .home.in-journey #site-header .nav-links a:not([href="#preregister"]) { display: none; }
-  .home.in-journey #site-header .nav-links a[href="#preregister"] {
-    padding-inline: 12px; font-size: 12px; letter-spacing: .04em;
-    border: 1px solid #cfe6ff9c; background: linear-gradient(160deg,#edf6ff,#b3d4ff);
-    color: #0b2448; text-shadow: none;
-  }
+@media(max-width:550px){
   .home.in-journey #site-header .nav {
-    min-height: 0; flex-wrap: nowrap; padding-block: max(8px,env(safe-area-inset-top)) 8px; gap: 10px;
+    min-height: 0; padding-block: max(2px,env(safe-area-inset-top)) 2px;
   }
-}
-@media(max-width:390px){
-  .home.in-journey #site-header .nav { gap: 6px; padding-inline: 10px; }
-  .home.in-journey #site-header .wordmark, .home.in-journey #site-header .wordmark img { width: min(25vw,97px); }
-  .home.in-journey #site-header .nav-links a[href="#preregister"] { padding-inline: 9px; }
-  .home.in-journey .region-switcher button { padding-inline: 8px; }
-  .home.in-journey .wordmark img { margin-left: -5px; }
+  .home.in-journey #site-header .nav-links a { min-height: 32px; }
 }
 @media(max-height:510px){
-  .home.in-journey #site-header .nav { padding-block: 4px; }
+  .home.in-journey #site-header .nav { padding-block: 4px; min-height: 0; }
   .home.in-journey #site-header .wordmark img { width: 94px; }
 }
 

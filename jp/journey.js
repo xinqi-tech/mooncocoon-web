@@ -1,8 +1,8 @@
-/* Only the first two hero images drive first paint. The interactive film,
-   portrait animations and audio are independent of direct registration. */
+/* The registration screen is independent of the film and audio. */
 (() => {
   'use strict';
   const loader = document.getElementById('loader');
+  if (!loader) return;
   if (location.hash || scrollY > 0) {
     loader.remove();
     return;
@@ -13,7 +13,7 @@
   const start = performance.now();
   const minTime = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 350;
   let last = start, target = 0, shown = 0, complete = false, raf;
-  const timer = setTimeout(finish, 4500);
+  const timer = setTimeout(finish, 8000);
 
   function paint(value) {
     const angle = value * 2 * Math.PI;
@@ -42,10 +42,17 @@
   }
 
   loader.hidden = false;
-  for (const src of [document.querySelector('.hero-logo').src, '../images/banner_bg.webp']) {
+  // Include CSS backgrounds as well as the visible controls. The ready
+  // state must mean pixels can be painted, not just that a request ended.
+  const images = [...document.querySelectorAll('#hero img, #site-header .bgm-off')];
+  for (const src of ['../images/banner_bg.webp', '../images/app-ui/reservation-button.png']) {
     const image = new Image();
-    image.onload = image.onerror = () => { target += .5; };
     image.src = src;
+    images.push(image);
+  }
+  for (const image of images) {
+    const settled = () => { target += 1 / images.length; };
+    image.decode().then(settled, settled);
   }
   raf = requestAnimationFrame(tick);
 })();
@@ -61,22 +68,50 @@
   const bgm = header.querySelector('[data-bgm-audio]');
   const sound = header.querySelector('[data-bgm-toggle]');
   const arrow = hero.querySelector('.scroll-hint');
-  const modules = header.querySelector('a[href="#modules"]');
   const dialogs = [...document.querySelectorAll('.campaign-dialog')];
-  const destinations = ['pv','modules','faq'].map(id => ({
-    section: document.getElementById(id), link: header.querySelector('a[href="#' + id + '"]')
-  }));
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
-  if (!CSS.supports('overflow', 'clip') || !window.WebGL2RenderingContext) return;
-
-  // Match the child's distanceAt(11) and its 0.82-viewport scroll unit.
+  // Same units as distanceAt() in attic/timeline.js. The film's day spans
+  // 10.4 viewports, unlike the shorter transitions on either side of it.
   const step = .82;
-  const length = 1 + 10.4 + step * (4 + 6.4 + 1 + 3 * 1.52);
+  const travel = 10.4 / step;
+  const length = 1 + step * (travel + 4 + 6.4 + 1 + 3 * 1.52);
+  const destination = id => ({
+    section: document.getElementById(id), link: header.querySelector('a[href="#' + id + '"]')
+  });
+  const chapters = [
+    {...destination('character'), position: 1},
+    {...destination('day'), position: 3},
+    {...destination('together'), position: travel + 4}
+  ];
+  // A previously cached header may still carry only the old module link.
+  if (chapters.some(({section, link}) => !section || !link)) return;
+  const destinations = [...chapters, destination('faq')];
+  const score = window.createJourneyScore?.(bgm);
+  const chapterAt = position => chapters[position < 2.46 ? 0 : position < travel + 3.54 ? 1 : 2];
   let api, deadline, active = false, failed = false, suspended = false;
   let lastHeight = 0, lastPosition = 0, currentLink;
-  journey.style.setProperty('--journey-length', length);
-  root.classList.add('journey-on');
-  arrow.setAttribute('aria-label', '彼との物語を体験する');
+  // Share one decoded sprite sheet with the same-origin player. No WebGL,
+  // videos or wardrobe sheets are started by an idle visit to the hero.
+  let artState = 'idle';
+  function prepareArt(priority) {
+    if (failed || artState !== 'idle') return;
+    artState = 'pending';
+    const image = frame.soulArt = new Image();
+    image.fetchPriority = priority;
+    image.src = './attic/soulArt.png';
+    image.decode().then(() => {
+      artState = 'ready';
+      draw();
+    }, () => {
+      artState = 'failed';
+      draw();
+    });
+  }
+  addEventListener('load', () => {
+    const connection = navigator.connection;
+    if (location.hash || document.hidden || connection?.saveData || /2g/.test(connection?.effectiveType)) return;
+    if (root.classList.contains('journey-on')) prepareArt('low');
+  }, {once:true});
 
   function syncOverlay() {
     root.classList.toggle('journey-locked', active && frame.hasAttribute('locked'));
@@ -91,7 +126,6 @@
     api?.suspend?.(suspended);
     if (suspended) {
       bgm.pause();
-      document.querySelector('#pvVideo video').pause();
       for (const clip of document.querySelectorAll('.video-card video')) clip.muted = true;
     }
   }
@@ -100,7 +134,7 @@
   document.addEventListener('visibilitychange', syncPlayback);
 
   function highlight(height) {
-    const link = active ? modules : destinations.find(({section}) => {
+    const link = active ? chapterAt(lastPosition).link : destinations.find(({section}) => {
       const rect = section.getBoundingClientRect();
       return rect.top <= height * .4 && rect.bottom > height * .4;
     })?.link;
@@ -108,10 +142,15 @@
     currentLink?.removeAttribute('aria-current');
     link?.setAttribute('aria-current', 'location');
     currentLink = link;
+    syncSound();
   }
 
   function syncSound() {
-    const playing = active ? !!api?.getSound() : !bgm.paused;
+    const foreground = active ? api?.getSound() : null;
+    const playing = foreground ?? !bgm.paused;
+    const chapter = chapters.find(item => item.link === currentLink);
+    score?.move(foreground != null ? 'media' : chapter?.section.id || 'home');
+    api?.setAmbience?.(active && !bgm.paused && !suspended);
     sound.classList.toggle('playing', playing);
     sound.setAttribute('aria-pressed', String(playing));
     sound.setAttribute('aria-label', active
@@ -119,15 +158,23 @@
       : (playing ? 'BGMを一時停止' : 'BGMを再生'));
   }
 
-  // Take over the original control only while the film owns the viewport.
   sound.addEventListener('click', event => {
-    if (!active) return;
-    event.stopImmediatePropagation();
-    api?.toggleSound();
-    syncSound();
+    if (active && api?.getSound() != null) {
+      event.stopImmediatePropagation();
+      if (api.getSound()) bgm.pause();
+      api.toggleSound();
+    } else if (bgm.paused) {
+      // Unlock Web Audio in the same user gesture as site.js's play().
+      score?.unlock();
+    }
   }, true);
   frame.addEventListener('journey-sound', syncSound);
+  frame.addEventListener('journey-page', () => { if (active) score?.cue('change'); });
+  bgm.addEventListener('play', syncSound);
   bgm.addEventListener('pause', syncSound);
+  header.addEventListener('click', event => {
+    if (event.target.closest('.nav-links a')) score?.cue('select');
+  });
 
   function engage(value) {
     if (active === value) return;
@@ -135,8 +182,6 @@
     hero.inert = active;
     document.body.classList.toggle('in-journey', active);
     if (active) {
-      bgm.pause();
-      document.querySelector('#pvVideo video').pause();
       for (const clip of document.querySelectorAll('.video-card video')) clip.muted = true;
     } else api?.stop();
     syncOverlay();
@@ -150,34 +195,35 @@
     const past = scrollY - journey.offsetHeight;
     const entered = active;
     engage(false);
-    currentLink?.removeAttribute('aria-current');
     api = null;
     root.classList.remove('journey-on');
-    arrow.setAttribute('aria-label', '紹介映像を見る');
     frame.remove();
     waiting.remove();
     if (past >= 0) scrollTo({top: journey.offsetHeight + past, behavior: 'instant'});
-    else if (entered) document.getElementById('modules').scrollIntoView({behavior: 'instant'});
+    else if (entered) chapterAt(lastPosition).section.scrollIntoView({behavior: 'instant'});
+    highlight(innerHeight);
   }
 
   frame.addEventListener('journey-error', fallback);
   frame.addEventListener('journey-ready', () => {
     if (failed) return;
-    clearTimeout(deadline);
     api = frame.contentWindow.journeyAPI;
     if (!api) return fallback();
     // Pointer events in an iframe never bubble to the region menu outside.
     frame.contentDocument.addEventListener('pointerdown', () => {
       header.querySelector('.region-switcher.is-open [data-region-button]')?.click();
     }, true);
-    waiting.hidden = true;
+    frame.contentDocument.addEventListener('click', event => {
+      if (event.target.closest('.treasure, #again, #nextDay')) score?.cue('select');
+      if (event.target.closest('button[data-fit], #unfold, #restore')) score?.cue('change');
+    });
     syncPlayback();
     draw();
     syncSound();
   }, {once:true});
 
   function draw() {
-    if (failed) return;
+    if (failed) return highlight(innerHeight);
     const height = journey.firstElementChild.clientHeight;
     if (!height) return;
     // Browser chrome and rotation resize the entire scroll track. Remap
@@ -191,30 +237,52 @@
     lastHeight = height;
     const inside = scrollY < (length - .5) * height;
     if (position > .06 && inside && !frame.hasAttribute('src')) {
-      deadline = setTimeout(fallback, 25000);
+      prepareArt('high');
       frame.hidden = false;
-      frame.src = './attic/index.html?v=20270101-4';
+      frame.src = './attic/index.html?v=20270101-5';
     }
     const t = Math.max(0, Math.min(1, (position - .17) / .52));
     hero.style.setProperty('--hero-opacity', 1 - t*t*(3 - 2*t));
     engage(inside && position > .49);
     highlight(height);
-    const disabled = !active || !api;
-    const hideStatus = !active || !!api;
+    const needsArt = active && chapterAt(position) === chapters[0];
+    if (needsArt && artState === 'failed') return fallback();
+    const loading = active && (!api || (needsArt && artState !== 'ready'));
+    if (loading && !deadline) deadline = setTimeout(fallback, 25000);
+    if (!loading && deadline) {
+      clearTimeout(deadline);
+      deadline = null;
+    }
+    const disabled = !active || loading;
+    const hideStatus = !loading;
     if (frame.inert !== disabled) frame.inert = disabled;
     if (waiting.hidden !== hideStatus) waiting.hidden = hideStatus;
   }
 
-  function enter(event) {
+  if (!CSS.supports('overflow', 'clip') || !window.WebGL2RenderingContext) {
+    const markSection = () => highlight(innerHeight);
+    addEventListener('scroll', markSection, {passive:true});
+    addEventListener('resize', markSection);
+    markSection();
+    return;
+  }
+  journey.style.setProperty('--journey-length', length);
+  root.classList.add('journey-on');
+
+  function enter(event, chapter) {
     if (failed || event.metaKey || event.shiftKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     api?.cancel();
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     const height = journey.firstElementChild.clientHeight;
-    scrollTo({top: height * step, behavior: reduced.matches || scrollY > 3*height ? 'instant' : 'smooth'});
+    const top = height * step * chapter.position;
+    // Avoid playing every intermediate scene on a jump across chapters.
+    scrollTo({top, behavior: reduced.matches || Math.abs(scrollY - top) > height ? 'instant' : 'smooth'});
   }
-  arrow.addEventListener('click', enter);
-  modules.addEventListener('click', enter);
+  arrow.addEventListener('click', event => enter(event, chapters[0]));
+  for (const chapter of chapters) {
+    chapter.link.addEventListener('click', event => enter(event, chapter));
+  }
   header.querySelector('.wordmark').addEventListener('click', event => {
     if (failed || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -223,7 +291,7 @@
     scrollTo({top: 0, behavior: 'instant'});
   });
   header.addEventListener('click', event => {
-    if (event.target.closest('a[href="#pv"],a[href="#faq"]')) api?.cancel();
+    if (event.target.closest('a[href="#faq"]')) api?.cancel();
   });
   // A wheel gesture over the header belongs to the same film as one over the canvas.
   for (const name of ['wheel','touchmove']) addEventListener(name, () => {
@@ -232,7 +300,7 @@
   addEventListener('keydown', event => {
     if (!active || suspended || !api || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key)) return;
-    if (event.target !== document.body && event.target !== modules && event.target !== arrow) return;
+    if (event.target !== document.body && event.target !== arrow && !chapters.some(({link}) => event.target === link)) return;
     if (api.galleryKey?.(event.key)) event.preventDefault();
     else api.cancel();
   });

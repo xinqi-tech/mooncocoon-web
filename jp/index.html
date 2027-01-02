@@ -29,15 +29,17 @@
   <link rel="icon" href="../images/app-logo.jpg">
   <link rel="stylesheet" href="../jp/styles.css">
   <link rel="preload" href="../images/banner_bg.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="../images/app-ui/reservation-button.png" as="image" fetchpriority="high">
   <link rel="stylesheet" href="../app-ui.css">
-  <link rel="stylesheet" href="../jp/creator.css">
+  <link rel="stylesheet" href="../jp/creator.css?v=20270101-5">
   <script defer src="../title-plates.js"></script>
   <script defer src="../region.js"></script>
   <link rel="stylesheet" href="../jp/registration.css?v=20270101-2">
   <script defer src="../jp/registration.js?v=20270101-2"></script>
   <script defer src="../jp/site.js"></script>
-  <link rel="stylesheet" href="../jp/journey.css?v=20270101-3">
-  <script defer src="../jp/journey.js?v=20270101-4"></script>
+  <link rel="stylesheet" href="../jp/journey.css?v=20270101-5">
+  <script defer src="../jp/score.js?v=20270101-5"></script>
+  <script defer src="../jp/journey.js?v=20270101-5"></script>
 </head>
 <body class="creation home">
   <div class="journey-loader" hidden id="loader" role="progressbar" aria-label="読み込み中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -70,15 +72,22 @@
     </div>
     <div class="loader-label">LunaKoru · 読み込み中</div>
   </div>
+  <script>
+    // Cover the first paint even if the deferred scripts arrive late.
+    if (!location.hash && !scrollY) {
+      const overlay = document.getElementById('loader');
+      overlay.hidden = false;
+      setTimeout(() => overlay.remove(), 9000);
+    }
+  </script>
   <a class="skip-link" href="#hero">本文へ移動</a>
   <header id="site-header">
     <nav class="nav" aria-label="メインメニュー">
       <a class="wordmark" href="#hero"><img src="../images/lunakoru-moon.png" alt="LunaKoru" width="2072" height="994"></a>
       <div class="nav-links">
-        <a href="#pv">PV</a>
-        <a href="#modules">機能紹介</a>
-        <a href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断</a>
-        <a href="#preregister" aria-haspopup="dialog">事前登録</a>
+        <a href="#character">性格と見た目</a>
+        <a href="#day">彼の一日</a>
+        <a href="#together">次元を越えて</a>
         <a href="#faq">FAQ</a>
       </div>
       <div class="region-switcher" data-region-switcher>
@@ -108,26 +117,18 @@
             </div>
             <a class="quiz-link" href="../jp/who-i-love/" data-quiz aria-haspopup="dialog">恋愛診断をはじめる<span aria-hidden="true">→</span></a>
           </div>
-          <a class="scroll-hint" href="#pv" aria-label="紹介映像を見る"><img src="../images/app-ui/down.png" alt=""></a>
+          <a class="scroll-hint" href="#character" aria-label="性格と見た目を選ぶ"><img src="../images/app-ui/down.png" alt=""></a>
         </section>
         <iframe id="journey-frame" title="彼と過ごす一日と、ふたりの物語" inert hidden></iframe>
         <div class="journey-wait" hidden>
           <p role="status">物語を読み込んでいます…</p>
-          <a href="#pv">紹介映像へ進む</a>
+          <a href="#modules">機能紹介へ進む</a>
         </div>
       </div>
     </div>
-    <section id="pv" aria-labelledby="pvHeading">
-      <h2 id="pvHeading" class="pv-title"><span class="pv-title-name">LunaKoru</span><span class="pv-title-intro">の世界へ</span></h2>
-      <div class="hero-video" id="pvVideo">
-        <video controls playsinline webkit-playsinline preload="none" aria-label="LunaKoru 紹介映像（中国語版）"
-               poster="../images/pv_poster.jpg?v=20261026-new2" src="../videos/pv_720.mp4?v=20261026-new2" data-desktop-src="../videos/pv.mp4?v=20261026-new2"></video>
-        <span class="frame-corner" aria-hidden="true"><img src="../images/light.png" alt=""></span>
-      </div>
-      <p>紹介映像と機能紹介の動画は中国語版です。</p>
-    </section>
     <section class="modules" id="modules" aria-label="機能紹介">
-      <section class="module" data-module="0" aria-labelledby="feature-0">
+      <p class="clip-language">機能紹介の動画は中国語版です。</p>
+      <section id="character" class="module" data-module="0" aria-labelledby="feature-0">
         <div class="module-content">
           <h2 id="feature-0" class="module-title"><span><span class="initial">性格</span>も見た目も、あなた好みに</span></h2>
           <div class="module-row">
@@ -140,7 +141,7 @@
           <div class="tab-video-wrap"></div>
         </div>
       </section>
-      <section class="module" data-module="1" aria-labelledby="feature-1">
+      <section id="day" class="module" data-module="1" aria-labelledby="feature-1">
         <div class="module-content">
           <h2 id="feature-1" class="module-title"><span><span class="initial">彼</span>には、彼の暮らしがある</span></h2>
           <div class="module-row">
@@ -153,7 +154,7 @@
           <div class="tab-video-wrap"></div>
         </div>
       </section>
-      <section class="module" data-module="2" aria-labelledby="feature-2">
+      <section id="together" class="module" data-module="2" aria-labelledby="feature-2">
         <div class="module-content">
           <h2 id="feature-2" class="module-title"><span><span class="initial">次元</span>を越えて、ふたりで</span></h2>
           <div class="module-row">
@@ -346,11 +347,9 @@
     }
   ];
 
-  const pv = document.querySelector('#pvVideo video');
   const bgm = document.querySelector('[data-bgm-audio]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const header = document.getElementById('site-header');
-  if (matchMedia('(min-width: 769px)').matches) pv.src = pv.dataset.desktopSrc;
 
   function updateHeader() {
     header.classList.toggle('scrolled', scrollY > 60);
@@ -363,10 +362,9 @@
     document.getElementById('benefits-status').replaceWith(document.getElementById('benefits-preview').content);
   }
 
-  // Keep one audible source. Scrolling never interrupts a PV or music the visitor started.
+  // Keep one audible source across the feature clips and background music.
   function takeSound(source) {
     if (source !== bgm) bgm.pause();
-    if (source !== pv) pv.pause();
     for (const clip of document.querySelectorAll('.video-card video')) {
       if (clip !== source) clip.muted = true;
     }
@@ -378,11 +376,6 @@
     toggle.setAttribute('aria-pressed', 'false');
     toggle.setAttribute('aria-label', 'BGMを再生');
   });
-  pv.addEventListener('play', () => takeSound(pv));
-  pv.addEventListener('volumechange', () => {
-    if (!pv.paused && !pv.muted) takeSound(pv);
-  });
-
   function initFeature(section, data) {
     const tabs = section.querySelector('.sub-tabs');
     const title = section.querySelector('.tab-detail-title');

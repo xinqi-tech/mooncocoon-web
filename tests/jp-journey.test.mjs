@@ -28,7 +28,7 @@ test('日本の公式ドメインで広告パラメータと登録先を保っ�
 
 // Run the shipping handlers. The simulated browser records frame requests and
 // scroll destinations without loading video, WebGL or mail services.
-function browser({hash = '', height = 844, webgl = true} = {}) {
+function browser({hash = '', height = 844, webgl = true, decode = () => Promise.resolve()} = {}) {
   const nodes = new Map(), loads = [], timers = new Set();
   function find(selector) {
     if (nodes.has(selector)) return nodes.get(selector);
@@ -58,7 +58,8 @@ function browser({hash = '', height = 844, webgl = true} = {}) {
   const viewport = new EventTarget();
   const world = {
     document, location: {hash}, scrollY: 0, innerHeight: height, Event, performance,
-    CSS: {supports: () => true}, WebGL2RenderingContext: webgl, Image: class {},
+    CSS: {supports: () => true}, WebGL2RenderingContext: webgl, Image: class { decode() { return decode(this.src); } },
+    navigator: {},
     MutationObserver: class { observe() {} }, matchMedia: () => ({matches: true}),
     setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
     requestAnimationFrame() {}, cancelAnimationFrame() {},
@@ -78,14 +79,14 @@ function browser({hash = '', height = 844, webgl = true} = {}) {
   return {world, find, frame, loads, length, timers};
 }
 
-test('初回表示と事前登録・FAQ・PVへの直リンクは重いシーンを読み込まない', () => {
+test('初回表示と事前登録・FAQ・機能一覧への直リンクは重いシーンを読み込まない', () => {
   assert.match(home, /<iframe\b[^>]*id="journey-frame"[^>]*>/);
   assert.doesNotMatch(home, /<iframe\b[^>]*\bsrc=|<link\b[^>]*href="[^"]*attic\//);
   assert.match(home, /class="register-link" href="#preregister" aria-haspopup="dialog">事前登録<\/a>/);
   assert.match(home, /<dialog id="preregister"/);
-  for (const hash of ['', '#preregister', '#faq', '#pv']) {
+  for (const hash of ['', '#preregister', '#faq', '#modules']) {
     const {world, frame, length, loads, find} = browser({hash});
-    if (hash === '#faq' || hash === '#pv') world.scrollTo({top: length - 104});
+    if (hash === '#faq' || hash === '#modules') world.scrollTo({top: length - 104});
     world.dispatchEvent(new Event('pageshow'));
     assert.deepEqual(loads, [], hash);
     assert.ok(frame.inert);
@@ -94,25 +95,88 @@ test('初回表示と事前登録・FAQ・PVへの直リンクは重いシーン
   }
 });
 
-test('スクロールで一度だけ読み込み、準備ができたら操作を渡す', () => {
+test('スクロールで一度だけ読み込み、準備ができたら操作を渡す', async () => {
   const {world, frame, find, loads} = browser();
   world.scrollTo({top: 1});
   assert.deepEqual(loads, []);
   world.scrollTo({top: world.innerHeight});
-  assert.deepEqual(loads, ['./attic/index.html?v=20270101-4']);
+  assert.deepEqual(loads, ['./attic/index.html?v=20270101-5']);
   assert.ok(frame.inert);
   let stopped = 0;
   frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}, stop: () => stopped++}};
   frame.contentDocument = new EventTarget();
   frame.dispatchEvent(new Event('journey-ready'));
+  assert.equal(frame.inert, true);
+  await Promise.resolve();
   assert.equal(frame.inert, false);
   assert.equal(find('#hero').inert, true);
   world.scrollTo({top: 0});
   assert.equal(stopped, 1);
   assert.equal(find('#hero').inert, false);
-  find('a[href="#modules"]').click();
+  find('a[href="#character"]').click();
   assert.equal(frame.inert, false);
   assert.equal(loads.length, 1);
+});
+
+test('魂の画像は一度だけ先読みし、読み込み中は空の役柄を選択させない', async () => {
+  const requests = [];
+  let release;
+  const {world, frame, find} = browser({decode(src) {
+    requests.push(src);
+    if (src.endsWith('soulArt.png')) return new Promise(resolve => { release = resolve; });
+    return Promise.resolve();
+  }});
+  world.dispatchEvent(new Event('load'));
+  assert.ok(requests.some(src => src.endsWith('reservation-button.png')));
+  find('a[href="#character"]').click();
+  frame.contentWindow = {journeyAPI: {getSound: () => false, cancel() {}}};
+  frame.contentDocument = new EventTarget();
+  frame.dispatchEvent(new Event('journey-ready'));
+  assert.ok(frame.inert);
+  assert.equal(find('.journey-wait').hidden, false);
+  find('a[href="#day"]').click();
+  assert.equal(frame.inert, false);
+  find('a[href="#character"]').click();
+  assert.ok(frame.inert);
+  release();
+  await Promise.resolve();
+  assert.equal(frame.inert, false);
+  assert.equal(requests.filter(src => src.endsWith('soulArt.png')).length, 1);
+});
+
+test('魂の画像がないときは対応する紹介へ戻り、直接予約と省データでは先読みしない', async () => {
+  for (const hash of ['#preregister', '']) {
+    const {world, frame} = browser({hash});
+    world.navigator.connection = {saveData: !hash};
+    world.dispatchEvent(new Event('load'));
+    assert.ok(!frame.soulArt);
+  }
+  const {frame, find} = browser({decode: src => src.endsWith('soulArt.png') ? Promise.reject() : Promise.resolve()});
+  find('a[href="#character"]').click();
+  await Promise.resolve();
+  assert.ok(frame.removed);
+  assert.ok(find('#character').scrolled);
+});
+
+test('三つの索引は対応するシーンに移動し、逆スクロールでも現在地が変わる', () => {
+  const {world, find, frame} = browser();
+  const child = {...world, parent: world, startDay() {}, reduced: true};
+  child.window = child;
+  runInNewContext(source('attic/timeline.js'), child);
+  const links = ['character', 'day', 'together'].map(id => find('a[href="#' + id + '"]'));
+  const at = index => child.distanceAt([1, 3, 7][index]) * .82 * world.innerHeight;
+  const check = index => assert.deepEqual(links.map(link => link.hasAttribute('aria-current')),
+    links.map((_, i) => i === index));
+  for (const i of [2, 1, 0, 2]) {
+    links[i].click();
+    assert.ok(Math.abs(world.scrollY - at(i)) < 1);
+    check(i);
+  }
+  world.scrollTo({top: at(1)});
+  check(1);
+  frame.dispatchEvent(new Event('journey-error'));
+  assert.ok(find('#day').scrolled);
+  check(-1);
 });
 
 test('アドレスバーや画面の回転で高さが変わっても同じシーンにいる', () => {
@@ -200,7 +264,7 @@ test('WebGL 非対応・初期化エラー・タイムアウトでも既存の�
     if (failure === 'error') frame.dispatchEvent(new Event('journey-error'));
     else for (const timer of [...timers]) timer();
     assert.ok(frame.removed);
-    assert.ok(find('#modules').scrolled);
+    assert.ok(find('#character').scrolled);
     assert.ok(!find('#hero').inert);
     assert.ok(!find('html').classList.contains('journey-on'));
   }
@@ -257,4 +321,61 @@ test('着せ替えは完成画像だけを読み込み、前のリクエスト�
   assert.equal(images[3].src, './frames/hd-1234.webp');
   await images[3].onload();
   assert.equal(surface.dataset.rendered, '1234');
+});
+
+test('終幕をキーボードで抜けたときに到着する紹介セクションがある', () => {
+  const target = source('attic/dusk.js').match(/parent\.document\.getElementById\('([^']+)'\)\.scrollIntoView/);
+  assert.equal(target?.[1], 'modules');
+  assert.ok(home.includes('id="' + target[1] + '"'));
+});
+
+test('配楽は再生後にだけ読み込み、遅い音源は後の章やミュートを上書きしない', async () => {
+  const audio = Object.assign(new EventTarget(), {paused: true});
+  const requests = new Map(), started = [];
+  const node = () => ({connect(other) { return other; }});
+  let master;
+  class AudioContext {
+    createGain() {
+      const gain = {setTargetAtTime(value) { this.value = value; }};
+      master ??= gain;
+      return {...node(), gain};
+    }
+    createMediaElementSource() { return node(); }
+    createBufferSource() {
+      return {...node(), start() { started.push(this.buffer); }, stop() {}};
+    }
+    decodeAudioData(name) { return name; }
+    resume() { return Promise.resolve(); }
+  }
+  const window = {AudioContext};
+  const fetch = url => new Promise(resolve => requests.set(url.split('/').pop(),
+    () => resolve({ok: true, arrayBuffer: () => url.split('/').pop()})));
+  runInNewContext(source('score.js'), {window, fetch, performance, document: {hidden: false}});
+  const score = window.createJourneyScore(audio);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  score.move('character');
+  assert.equal(requests.size, 0);
+  score.unlock();
+  audio.paused = false;
+  audio.dispatchEvent(new Event('play'));
+  score.move('day');
+  requests.get('pick-0.mp3')();
+  await flush();
+  requests.get('mirror-bgm.mp3')();
+  await flush();
+  assert.deepEqual(started, ['pick-0.mp3']);
+  score.move('media');
+  assert.equal(master.value, 0);
+  score.move('together');
+  audio.paused = true;
+  audio.dispatchEvent(new Event('pause'));
+  requests.get('pick-1.mp3')();
+  await flush();
+  assert.equal(master.value, 0);
+  assert.deepEqual(started, ['pick-0.mp3']);
+  audio.paused = false;
+  audio.dispatchEvent(new Event('play'));
+  await flush();
+  assert.equal(master.value, 1);
+  assert.deepEqual(started, ['pick-0.mp3', 'pick-1.mp3']);
 });
