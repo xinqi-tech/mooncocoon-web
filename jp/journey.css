@@ -7,8 +7,13 @@
   font-family:var(--font-sans);line-height:1.72;
 }
 .journey-loader[hidden]{display:none}
+html:has(.journey-loader:not([hidden],.is-done)){overflow:hidden}
 .journey-loader{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:1;transition:opacity .25s ease,visibility .25s ease}
 .journey-loader.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.loader-book:not([hidden]){
+  position:absolute;bottom:max(4svh,env(safe-area-inset-bottom));padding:10px 24px;
+  color:var(--moon-080);text-underline-offset:.35em;font:400 14px/1.75 var(--sans);
+}
 .loader-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 36%,rgba(120,170,235,0.30),transparent 58%),radial-gradient(circle at 78% 76%,rgba(150,205,255,0.16),transparent 52%),linear-gradient(180deg,#081e48 0%,#06142f 56%,#030d20 100%)}
 .loader-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0))}
 .loader-stage{position:relative;width:320px;height:320px;display:grid;place-items:center}
@@ -45,14 +50,8 @@ html.journey-locked { overflow: hidden; }
 }
 .journey-on #hero { z-index: 1; opacity: var(--hero-opacity,1); }
 #hero[inert] { pointer-events: none; }
-#journey-frame, .journey-wait { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+#journey-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
 #journey-frame[inert] { pointer-events: none; }
-.journey-wait:not([hidden]) {
-  display: grid; place-content: center; text-align: center;
-  font: 400 1.05rem/1.8 var(--serif); color: var(--moon-080);
-  background: var(--night-960) url('../images/bg.png') center / cover;
-}
-.journey-wait a { font: 400 .85rem/2.8 var(--sans); text-underline-offset: .35em; }
 /* The wordmark and the two controls have different widths. Keep the
    center of the chapter index independent of both, including wide displays. */
 @media(min-width:551px){
@@ -82,7 +81,6 @@ html.journey-locked { overflow: hidden; }
 }
 .home #site-header .nav-links a { padding-block: 0; line-height: 1.4; }
 .home #site-header .nav-links a[aria-current="location"] { background: #e0edff1c; color: white; }
-.home.in-journey #site-header { background: linear-gradient(180deg,#030d20a8,transparent); backdrop-filter: none; }
 .home.in-journey #site-header .nav { padding-top: max(10px,env(safe-area-inset-top)); }
 .home.in-journey #site-header[hidden] { display: none; }
 @media(max-width:550px){
