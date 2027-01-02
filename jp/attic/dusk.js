@@ -141,7 +141,7 @@ function init(){
    if(e.code==='Space'&&chapter<3&&!e.target.closest('a,button')){e.preventDefault();if(!e.repeat)(chapter===0?toggleFilm():trigger.click());return}
    if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){
     e.preventDefault();const d=e.key==='ArrowDown'||e.key==='PageDown'?1:-1
-    if(chapter===3&&d>0){parent.document.getElementById('modules').scrollIntoView({behavior:'instant'});return}
+    if(chapter===3&&d>0){parent.document.getElementById('faq').scrollIntoView({behavior:'instant'});return}
     if(chapter===0&&d<0)seekHost({top:distanceAt(7.8)*unit,behavior:quiet?'instant':'smooth'})
     else call(Math.min(11,8+chapter+d))
    }

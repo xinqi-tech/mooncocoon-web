@@ -135,43 +135,12 @@ test("商品ページはスクロール時にホームと同じ上部マスク�
   assert.equal(classes.has("scrolled"), true);
 });
 
-test("日本首页移除独立 PV，保留三个功能分组、十二项日语说明与全部功能视频和封面", async () => {
-  const domestic = await readFile(new URL("../index.html", import.meta.url), "utf8");
+test("日区三幕之后直接接 FAQ，首页仅保留一个诊断入口，不再加载旧版功能视频", async () => {
   const home = await readFile(new URL("../jp/index.html", import.meta.url), "utf8");
-  const jpRoot = new URL("../jp/", import.meta.url);
-  const modules = html => {
-    const data = html.match(/const moduleData\s*=\s*(\[[\s\S]*?\])\s*;/);
-    assert.ok(data, "Missing feature data");
-    return JSON.parse(data[1]);
-  };
-  const original = modules(domestic);
-  const localized = modules(home);
-  assert.equal(localized.length, 3);
-  assert.equal(localized.length, original.length);
-  const clips = new Set();
-  for (const [i, group] of localized.entries()) {
-    const reference = original[i];
-    assert.equal(group.subs.length, 4);
-    assert.equal(new Set(group.subs).size, 4);
-    assert.equal(group.descs.length, 4);
-    assert.equal(group.captions.length, 4);
-    assert.deepEqual(group.videos, reference.videos.map(row => row.map(file => "../" + file)));
-    for (const [j, videos] of group.videos.entries()) {
-      assert.ok(group.subs[j].trim());
-      assert.match(group.descs[j], /[ぁ-んァ-ヶ]/);
-      assert.equal(group.descs[j].trim().split("\n").length, 3);
-      assert.equal(group.captions[j].length, videos.length);
-      assert.ok(group.captions[j].every(label => label.trim()));
-      for (const src of videos) {
-        clips.add(src);
-        for (const file of [src, src.replace(/\.mp4$/, ".jpg")]) {
-          assert.ok((await stat(new URL(file, jpRoot))).size > 0, file);
-        }
-      }
-    }
-  }
-  assert.equal(clips.size, 27);
-
+  assert.match(home, /<iframe id="journey-frame"/);
+  assert.match(home, /<section class="story" id="faq">/);
+  assert.doesNotMatch(home, /id="(?:diagnosis|modules)"|moduleData|initFeature|機能紹介の動画|パートナーカードの作成例|\.\.\/videos\//);
+  assert.equal([...home.matchAll(/\bdata-quiz\b/g)].length, 1);
   assert.doesNotMatch(home, /href="#pv"|id="pv(?:Video)?"|videos\/pv[._]|紹介映像へ進む/);
   assert.match(home, /class="scroll-hint" href="#character"/);
   const index = home.match(/<div class="nav-links">([\s\S]*?)<\/div>/)[1];
@@ -181,7 +150,7 @@ test("日本首页移除独立 PV，保留三个功能分组、十二项日语�
   assert.match(home, /class="quiz-link" href="[^"]+" data-quiz/);
   for (const [id, title] of [['character', '性格と見た目'], ['day', '彼の一日'], ['together', '次元を越えて']]) {
     assert.ok(home.includes('<a href="#' + id + '">' + title + '</a>'));
-    assert.ok(home.includes('<section id="' + id + '" class="module"'));
+    assert.ok(home.includes('<span class="chapter-anchor" id="' + id + '"'));
   }
 });
 
@@ -215,7 +184,7 @@ test("国内站不链接日本站，日本 App 与商品提醒入口分开", asy
   assert.match(home, /location\.pathname \+ '\/' \+ location\.search \+ location\.hash/);
   assert.match(home, /href="https:\/\/www\.lunakoru\.com\/jp\/"/);
   assert.match(home, /id="hero"/);
-  assert.match(home, /id="modules"/);
+  assert.match(home, /id="journey"/);
   assert.match(home, /id="preregister"/);
   assert.match(home, /別途お手続きが必要/);
   assert.match(home, /配信を停止する/);

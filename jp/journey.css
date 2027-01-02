@@ -40,10 +40,14 @@ html:has(.journey-loader:not([hidden],.is-done)){overflow:hidden}
 @media(max-height:430px){.loader-stage{width:min(60svh,250px);height:min(60svh,250px)}.loader-ring{width:60%;height:60%}.loader-label{margin-top:5svh}.loader-percent{font-size:9svh}}
 
 /* The hero and the interactive film share one viewport and one scroll position.
-   With scripts disabled or the stage unavailable, the three feature sections follow the hero. */
+   Without the film, keep the hero, booking and FAQ directly accessible. */
 html.journey-on { scroll-behavior: auto; }
 html.journey-locked { overflow: hidden; }
-.journey-on #journey { height: calc(var(--journey-length) * 100vh); height: calc(var(--journey-length) * 100dvh); }
+html:not(.journey-on) .home #site-header .nav-links a:not([href="#faq"]),
+html:not(.journey-on) .home .scroll-hint,
+html:not(.journey-on) .chapter-anchor { display: none; }
+.chapter-anchor { position: absolute; top: var(--chapter-top); pointer-events: none; }
+.journey-on #journey { position: relative; height: calc(var(--journey-length) * 100vh); height: calc(var(--journey-length) * 100dvh); }
 .journey-on .journey-window {
   position: sticky; top: 0; isolation: isolate;
   height: 100vh; height: 100dvh; background: var(--night-960);

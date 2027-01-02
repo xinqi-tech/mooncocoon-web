@@ -35,9 +35,24 @@ function beatAt(x){
 const dayFilm=window.dayFilm=(()=>{
  const layer=$('dayLayer'),frame=$('dayPlayer'),stage=$('stage'),splash=$('sunlit'),prelude=$('dayPrelude')
  let started=false,front=false,bootAt=0,lastAlpha=-1,enteredAt=0,schedule=0
+ // The day player owns playback, including easing, its clock and the final
+ // bouquet. Only request a start once, on a fresh entrance at sunrise.
+ let sunrise=false,stillAt=0
+ function disarm(event){
+  // setAmbience mirrors an enabled header via sound.click() during entry.
+  if(event?.type==='click'&&event.target.id==='sound'&&!event.isTrusted)return
+  sunrise=false
+ }
  function load(){
   if(started)return
   started=true
+  // Events in the inner document never bubble to this one. Its controls
+  // already handle pause and seek, so only withdraw a pending start here.
+  frame.addEventListener('load',()=>{
+   for(const type of ['pointerdown','click','keydown','touchstart']){
+    frame.contentWindow?.addEventListener(type,disarm,{capture:true,passive:true})
+   }
+  },{once:true})
   startDay(frame)
  }
  const read=()=>Math.max(0,Math.min(1,(parent.scrollY/unit-3)/travelUnits))
@@ -45,7 +60,13 @@ const dayFilm=window.dayFilm=(()=>{
  function lock(modal){
   document.documentElement.style.overflow=modal?'hidden':''
  }
- function interrupt(){if(front)frame.contentWindow?.pauseJourney?.()}
+ function interrupt(event){
+  // Trackpad momentum can keep crossing the title after it comes to the
+  // front. Let it settle at sunrise, but pause an already running film.
+  if(event?.type!=='wheel')disarm()
+  if(front)frame.contentWindow?.pauseJourney?.()
+ }
+ addEventListener('lk-navigate',disarm)
  for(const signal of ['wheel','touchstart','keydown'])addEventListener(signal,interrupt,{passive:true})
  const edge=(a,b,x)=>{const v=Math.min(1,Math.max(0,(x-a)/(b-a)));return v*v*(3-2*v)}
  // Scrub in either direction. A click or flick can cross the dissolve in
@@ -75,6 +96,8 @@ const dayFilm=window.dayFilm=(()=>{
   return amount
  }
  function show(n,now){
+  if(n!==previousBeat)stillAt=now+180
+  if(n<previousBeat||n>=3.09)disarm()
   const title=chapterTitle(n,now)
   if(!started){
     if(n>=2.08&&n<6.9)load()
@@ -90,7 +113,11 @@ const dayFilm=window.dayFilm=(()=>{
   if(front!==shown){
     front=shown
     stage.inert=front
-    if(front){frame.contentWindow?.enterJourney?.();enteredAt=now}
+    if(front){
+      sunrise=!reduced&&n<3.09
+      frame.contentWindow?.enterJourney?.()
+      enteredAt=now
+    }
     else{
       frame.contentWindow?.stopJourney?.();lock(false)
       if(document.activeElement===frame)frame.blur()
@@ -104,6 +131,14 @@ const dayFilm=window.dayFilm=(()=>{
   const ready=bootAt?(reduced?1:edge(bootAt,bootAt+380,now)):0
   if(world?.dataset.actor==='failed')frame.style.opacity='1'
   else frame.style.opacity=String(ready)
+  // Wait for the title, first render and scroll momentum to finish. Keep
+  // reverse scrubbing, explicit pauses and later chapters entirely manual.
+  if(sunrise&&front&&n>=2.69&&now>=stillAt&&!title&&ready===1&&
+     world?.dataset.actor==='baked'&&!document.hidden&&
+     !document.querySelector(':active')&&!parent.document.querySelector(':active')){
+    disarm()
+    frame.contentDocument.getElementById('play')?.click()
+  }
   const exposure=n<3?light*Math.max(ready,edge(2.39,2.65,n)):light
   if(lastAlpha!==exposure){
     aperture(layer,n<3?exposure:1,'68% 37%')
@@ -122,6 +157,15 @@ const dayFilm=window.dayFilm=(()=>{
   }
   return light
  }
- const film={active:false,read,seek,lock,show,load,go(n){interrupt();go(n)}}
+ // A direct jump to FAQ skips show() for all remaining chapters.
+ function leave(){
+  disarm()
+  front=film.active=false
+  previousBeat=0
+  openedAt=lettersAt=null
+  frame.contentWindow?.stopJourney?.()
+  lock(false)
+ }
+ const film={active:false,read,seek,lock,show,load,interrupt,leave,go(n){interrupt();go(n)}}
  return film
 })()
