@@ -644,7 +644,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getAttribute('.quiz-link','href'), '../jp/who-i-love/');
       assert.ok(await page.isVisible('#hero a[href="#preregister"]'));
       assert.ok(await page.isVisible('#faq'));
-      for (const width of [320,390,430,551,768,1240]) {
+      for (const width of [320,390,430,550,551,768,1240]) {
         await page.setViewportSize({width,height:844});
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.ok(await page.locator('.wordmark img').first().evaluate(img => img.naturalWidth > 0));
@@ -653,12 +653,18 @@ for (const engine of [chromium, webkit]) {
           const sound = nav.querySelector('.bgm-toggle').getBoundingClientRect();
           return logo.height <= 46 && Math.abs(logo.top - sound.top) < 3;
         }), 'single-line brand and sound controls at ' + width);
-        assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
-          const [first, ...rest] = links.map(link => link.getBoundingClientRect());
-          return rest.length === 3 && first.width > 0 &&
-            Math.abs(first.left + rest.at(-1).right - innerWidth) < 2 &&
-            rest.every(rect => rect.width > 0 && rect.top === first.top);
-        }), 'four centered chapter links at ' + width);
+        if (width <= 550) {
+          assert.ok(await page.locator('#site-header .nav-links').isHidden());
+          assert.ok(await page.locator('#site-header').evaluate(el => el.clientHeight <= 64));
+          assert.ok(await page.locator('#site-header [data-region-button]').isVisible());
+        } else {
+          assert.ok(await page.locator('.nav-links a').evaluateAll(links => {
+            const [first, ...rest] = links.map(link => link.getBoundingClientRect());
+            return rest.length === 3 && first.width > 0 &&
+              Math.abs(first.left + rest.at(-1).right - innerWidth) < 2 &&
+              rest.every(rect => rect.width > 0 && rect.top === first.top);
+          }), 'four centered chapter links at ' + width);
+        }
         for (const link of ['.quiz-link','#hero .register-link','.gift-link']) {
           assert.ok(await page.locator(link).evaluate(btn => btn.getBoundingClientRect().bottom + scrollY <= innerHeight), link + ' at ' + width);
         }

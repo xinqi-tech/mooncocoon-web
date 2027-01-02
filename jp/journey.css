@@ -72,22 +72,19 @@ html.journey-locked { overflow: hidden; }
   .home #site-header .nav-links { gap: 2px; }
   .home #site-header .nav-links a { letter-spacing: .02em; padding-inline: 4px; }
 }
-@media(max-width:550px){
-  .home #site-header .nav-links { gap: clamp(2px, 2vw, 12px); }
-  .home #site-header .nav-links a {
-    justify-content: center; min-width: 44px; padding-inline: clamp(4px, 1.75vw, 10px);
-    font-size: 12px; letter-spacing: .02em;
-  }
-}
 .home #site-header .nav-links a { padding-block: 0; line-height: 1.4; }
 .home #site-header .nav-links a[aria-current="location"] { background: #e0edff1c; color: white; }
 .home.in-journey #site-header .nav { padding-top: max(10px,env(safe-area-inset-top)); }
 .home.in-journey #site-header[hidden] { display: none; }
-@media(max-width:550px){
-  .home.in-journey #site-header .nav {
-    min-height: 0; padding-block: max(2px,env(safe-area-inset-top)) 2px;
+/* Phones use the page scroll instead of a second row of chapter links.
+   A rotated phone can be wider than the desktop navigation breakpoint. */
+@media(max-width:550px), (pointer:coarse) and (max-height:550px) and (orientation:landscape){
+  .home { --header-height: calc(52px + max(8px,env(safe-area-inset-top))); }
+  .home #site-header .nav-links { display: none; }
+  .home #site-header .nav {
+    flex-wrap: nowrap; padding-block: max(8px,env(safe-area-inset-top)) 8px;
   }
-  .home.in-journey #site-header .nav-links a { min-height: 32px; }
+  .home.in-journey #site-header .nav { padding-top: max(8px,env(safe-area-inset-top)); }
 }
 @media(max-height:510px){
   .home.in-journey #site-header .nav { padding-block: 4px; min-height: 0; }

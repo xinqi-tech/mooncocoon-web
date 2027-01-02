@@ -223,13 +223,21 @@ test('Regional home and product links remain reachable with single-line labels a
    });
    await page.goto('https://www.lunakoru.com/'+region+'/'+(product?'product/':''));
    await page.waitForTimeout(60);
-   const bounds=await page.locator('.nav').evaluate(nav=>[...nav.querySelectorAll('.nav-links a,.region-switcher button,.bgm-toggle')].every(node=>{const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>0}));
+   const compact=region==='jp'&&!product&&width<=550;
+   const bounds=await page.locator('.nav').evaluate((nav,compact)=>{
+    const controls=compact?'.wordmark,.region-switcher button,.bgm-toggle':'.nav-links a,.region-switcher button,.bgm-toggle';
+    return [...nav.querySelectorAll(controls)].every(node=>{const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>0});
+   },compact);
    check(bounds,'all regional navigation controls in viewport '+width+' '+region+' '+product);
-   const singleLine=await page.locator('.nav-links a').evaluateAll(links=>links.every(link=>{
-    const range=document.createRange();range.selectNodeContents(link.querySelector('span')||link);
-    return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size===1;
-   }));
-   check(singleLine,'regional navigation labels remain on one line '+width+' '+region+' '+product);
+   if(compact){
+    check(await page.locator('.nav-links').isHidden(),'hide chapter index on Japanese phones');
+   }else{
+    const singleLine=await page.locator('.nav-links a').evaluateAll(links=>links.every(link=>{
+     const range=document.createRange();range.selectNodeContents(link.querySelector('span')||link);
+     return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size===1;
+    }));
+    check(singleLine,'regional navigation labels remain on one line '+width+' '+region+' '+product);
+   }
    const links=region==='jp'&&!product?'footer':'.nav-links';
    await page.locator(links+' a[href*="redeem"]').click();await page.waitForURL('**/redeem/?region='+region);
    await page.waitForFunction(()=>!document.getElementById('submit').disabled);
